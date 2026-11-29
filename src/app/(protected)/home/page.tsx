@@ -169,14 +169,17 @@ export default function HomePage() {
         return youtubers.filter(yt => matchesSearch(yt.name));
     }, [ytSearchQuery, youtubers]);
 
+    const youtubersById = useMemo(() => new Map(youtubers.map(yt => [yt.id, yt])), [youtubers]);
+
     // Filtered & Searched Follow Ups
     const filteredFollowUps = useMemo(() => {
         const matchesSearch = createSearchMatcher(searchQuery);
         return followUps.filter(f => {
+            const currentName = f.youtuberId ? youtubersById.get(f.youtuberId)?.name : undefined;
             const statusMatch = activeFilter === 'Tümü' || f.status === activeFilter;
-            return statusMatch && matchesSearch(f.youtuberName);
+            return statusMatch && matchesSearch(currentName ?? f.youtuberName);
         });
-    }, [followUps, searchQuery, activeFilter]);
+    }, [followUps, searchQuery, activeFilter, youtubersById]);
 
     const findYoutuberByName = (name: string) => {
         const normalizedName = normalizeSearchText(name);
@@ -224,7 +227,7 @@ export default function HomePage() {
 
         try {
             let finalYoutuberId = selectedYoutuberId;
-            let finalYoutuberName = youtuberNameInput.trim();
+            let finalYoutuberName = youtubersById.get(selectedYoutuberId)?.name ?? youtuberNameInput.trim();
 
             if (selectedYoutuberId === 'NEW_YOUTUBER') {
                 const existingYt = findYoutuberByName(finalYoutuberName);
@@ -542,7 +545,7 @@ export default function HomePage() {
                                     <div className={styles.selectedYoutuberBadge}>
                                         <div className={styles.selectedYtInfo}>
                                             <User size={16} className={styles.selectedYtIcon} />
-                                            <span className={styles.selectedYtName}>{youtuberNameInput}</span>
+                                            <span className={styles.selectedYtName}>{youtubersById.get(selectedYoutuberId)?.name ?? youtuberNameInput}</span>
                                         </div>
                                         <button
                                             type="button"
@@ -689,7 +692,7 @@ export default function HomePage() {
         const isExpanded = expandedCards[f.id] || false;
         
         // Lookup YouTuber from catalog
-        const ytData = youtubers.find(y => y.id === f.youtuberId);
+        const ytData = f.youtuberId ? youtubersById.get(f.youtuberId) : undefined;
         const groupData = ytData ? groups.find(g => g.id === ytData.groupId) : null;
 
         const displayName = ytData ? ytData.name : f.youtuberName;

@@ -59,6 +59,7 @@ export default function VideoDetailModal({
 }: VideoDetailModalProps) {
     const { user } = useAuth();
     const [brokers, setBrokers] = useState<Record<string, string>>({});
+    const [youtuberNames, setYoutuberNames] = useState<Map<string, string>>(new Map());
 
     // Mod linking state
     const [linkedMods, setLinkedMods] = useState<(ModProject & { linkId: string })[]>([]);
@@ -88,7 +89,7 @@ export default function VideoDetailModal({
         };
     }, [isOpen]);
 
-    // Fetch Brokers
+    // Fetch current names for assignment cards
     useEffect(() => {
         if (!isOpen || !user) return;
         const qBrokers = query(
@@ -96,14 +97,23 @@ export default function VideoDetailModal({
             where("userId", "==", user.uid),
             where("role", "==", "broker")
         );
-        const unsub = onSnapshot(qBrokers, (snapshot) => {
+        const unsubBrokers = onSnapshot(qBrokers, (snapshot) => {
             const map: Record<string, string> = {};
             snapshot.forEach(doc => {
                 map[doc.id] = doc.data().name;
             });
             setBrokers(map);
         });
-        return () => unsub();
+        const qYoutubers = query(collection(db, 'youtubers'), where('userId', '==', user.uid));
+        const unsubYoutubers = onSnapshot(qYoutubers, (snapshot) => {
+            const names = new Map<string, string>();
+            snapshot.forEach(doc => {
+                const { name } = doc.data();
+                if (typeof name === 'string' && name) names.set(doc.id, name);
+            });
+            setYoutuberNames(names);
+        });
+        return () => { unsubBrokers(); unsubYoutubers(); };
     }, [isOpen, user]);
 
     // Fetch All User Mods
@@ -460,7 +470,8 @@ export default function VideoDetailModal({
                     ) : (
                         <div className={styles.assignmentList}>
                             {assignments.map((a) => {
-                                const initial = a.name ? a.name.charAt(0).toUpperCase() : '?';
+                                const youtuberName = youtuberNames.get(a.youtuberId) ?? a.name;
+                                const initial = youtuberName ? youtuberName.charAt(0).toUpperCase() : '?';
                                 const brokerName = a.brokerId ? brokers[a.brokerId] : null;
 
                                 return (
@@ -468,7 +479,7 @@ export default function VideoDetailModal({
                                         <div className={styles.cardHeader}>
                                             <div className={styles.youtuberProfile}>
                                                 <div className={styles.avatar}>{initial}</div>
-                                                <span className={styles.youtuberName}>{a.name}</span>
+                                                <span className={styles.youtuberName}>{youtuberName}</span>
                                             </div>
 
                                             {a.createdAt && (
@@ -598,7 +609,7 @@ export default function VideoDetailModal({
                     onClose={() => setManagingTarget(null)}
                     mod={managingTarget.mod}
                     youtuberId={managingTarget.youtuberId}
-                    youtuberName={managingTarget.youtuberName}
+                    youtuberName={youtuberNames.get(managingTarget.youtuberId) ?? managingTarget.youtuberName}
                     access={accessMap[`${managingTarget.mod.id}_${managingTarget.youtuberId}`] || null}
                     activePlayerCount={playerCountMap[managingTarget.youtuberId] || 0}
                     onAccessChanged={() => {

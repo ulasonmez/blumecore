@@ -24,6 +24,7 @@ Tablodaki yollar depo köküne göredir. Sayfa klasörlerindeki `*.module.css` d
 | Bekleyen ödeme, tahsilat | `src/components/PendingPaymentsModal.tsx`, `src/components/PendingPaymentsModal.module.css` | Ana sayfadan açılır; `pendingPayments`, `youtubers`; gruplama ve sabit YouTuber sırası `src/lib/pending-payments.ts` içindedir; toplu silme iki onay ister; dar ekran grup başlığı iki satırlıdır |
 | YouTubers sayfasındaki otomatik Beklenen Ödemeler (ödenmemiş videolar) | `src/components/UnpaidVideosModal.tsx`, `src/lib/unpaid-videos.ts` | Katalog başlığındaki düğmeden açılır; `assignments`, `records`, `youtube_videos` salt okunur; `tests/unpaid-videos.test.ts` |
 | YouTuber listesi, katalog, ülke/grup, kanal | `src/app/(protected)/catalog/page.tsx`, `src/components/GroupModal.tsx` | `youtubers`, `groups`; ülke başlıkları ve filtreleri Türkçe alfabetik; silme: `src/app/api/youtubers/[youtuberId]/route.ts` |
+| YouTuber adı düzenleme | `src/components/YoutuberNameEditor.tsx`, `src/components/CalendarModal.tsx` | `youtubers.name`; katalog, Follow Ups araması ve video detayındaki atamalar güncel adı kullanır |
 | YouTuber kanal linki düzenleme | `src/components/ChannelLinkEditor.tsx`, `src/components/ChannelLinkEditor.module.css`, `src/lib/channel-url.ts` | `youtubers.channelUrl`; `CalendarModal` içinde açılıp kapanan bölüm; `tests/channel-url.test.ts` |
 | YouTuber detayındaki takvim ve oyuncular | `src/components/CalendarModal.tsx`, `src/components/MinecraftPlayersTab.tsx` | `assignments`, `records`, `youtube_videos`; oyuncu API'leri; Para sekmesinden ödeme düzenleme `RecordModal` ile; Videolar sekmesinde yalnızca not satır içinde düzenlenir |
 | Ödemeye video bağlama, video ödeme durumu (ödendi/kısmi/ödenmedi) | `src/lib/payment-links.ts`, `src/components/PaymentVideoLinks.tsx` | `records.paidVideos` (eski `paidAssignments` okunur); seçim `RecordModal`, rozetler `CalendarModal` ve `BrokerModal`; `tests/payment-links.test.ts` |
@@ -50,6 +51,10 @@ Aracı detayının Para sekmesi, `brokerId` ile ilişkili her `records` ödemesi
 ### Arama kutuları
 
 `createSearchMatcher` (`src/lib/search.ts`) baştaki ve sondaki sorgu boşluklarını yok sayar ve büyük/küçük harften bağımsız kısmi eşleşme yapar. `I`, `İ`, `i` ve `ı` eşdeğer kabul edilir. Diğer harflerin aksanları korunur. Örneğin `isilent`, katalogdaki veya takipteki `İSilent` adını bulur. Tam adla takip başlatma ve YouTuber seçiminde Enter da aynı karşılaştırmayı kullanır. Tam eşleşme varsa kayıtlı YouTuber seçilir.
+
+### YouTuber adı düzenleme
+
+YouTubers kataloğunda kişinin detay başlığındaki “Adı düzenle” düğmesi (`src/components/YoutuberNameEditor.tsx`) mevcut adı düzenlemeye açar. Kaydetme baştaki ve sondaki boşlukları atar, boş adı kabul etmez ve yalnızca harf biçimini değiştiren düzenlemeleri de kaydeder. Bileşen mevcut belgenin `youtubers.name` alanını istemci Firestore SDK’sıyla günceller. Katalog ve detay başlığı canlı dinleyiciden güncellenir. Follow Ups kartı ve araması ile video detayındaki atamalar güncel adı `youtuberId` üzerinden okur, katalog kaydı bulunamazsa ilgili takip veya atama belgesindeki adı gösterir. Ödeme ve erişim bağlantıları mevcut belge kimliğini kullanmaya devam eder.
 
 ### YouTuber kanal linki düzenleme
 

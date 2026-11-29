@@ -43,7 +43,7 @@ export default function CatalogPage() {
 
     const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
     const [isUnpaidOpen, setIsUnpaidOpen] = useState(false);
-    // Kanal linki düzenlenince modal başlığındaki bağlantı canlı kayıttan güncellensin
+    // Modal başlığı ve kanal linki katalog dinleyicisinden güncellenir.
     const liveSelectedItem = selectedItem ? items.find(item => item.id === selectedItem.id) : undefined;
 
     useEffect(() => {

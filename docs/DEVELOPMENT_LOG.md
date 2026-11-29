@@ -4,6 +4,11 @@ Yeni sohbetlerde önce [AGENTS.md](../AGENTS.md) ve [proje haritasını](PROJECT
 
 Her görev için kısa kayıt tut: ne/neden değişti, ilgili dosyalar, gerçekten yapılan doğrulama ve varsa kalan iş. Kod/konfigürasyon değiştiğinde haritayı kontrol et; etkilenen bilgiyi haritada da yerinde güncelle. Secret, kişisel veri veya tam araç çıktısı ekleme. Salt okunur soru/yanıtları kaydetme.
 
+## 2026-11-29 — YouTubers kataloğunda ad düzenleme
+
+- **Değişiklik:** `CalendarModal` başlığına `YoutuberNameEditor` eklendi. “Adı düzenle” mevcut YouTuber belgesinin ad alanını günceller ve harf biçimi değişikliklerini kaydeder. Katalog ve detay başlığı canlı kaydı gösterir. Follow Ups araması (`home/page.tsx`) ve video atama kartları (`VideoDetailModal.tsx`) güncel adı kimlikten okur ve eski kayıtlar için atama veya takip adını kullanabilir. Proje haritası güncellendi.
+- **Doğrulama:** Üretim derlemesi geçti. Test paketinde 226 test geçti, 8 Firestore emülatör testi atlandı. Değişen kaynaklarda yeni ESLint ihlali yok. Chrome’da örnek verilerle harf biçimi değişikliği, boş girdi, vazgeçme, başarısız yazma ve yeniden deneme, katalog ve detay yenilemesi, takip araması ve video adları denendi. Canlı Firebase oturumu denenmedi.
+
 ## 2026-11-29 — Arama kutularında büyük/küçük harf eşleştirmesi
 
 - **Değişiklik:** `src/lib/search.ts` katalog, Follow Ups, video ve mod listeleri ile ödeme, atama, mod bağlama ve erişim seçimlerinde ortak kısmi eşleştirme uygular. `I`, `İ`, `i` ve `ı` eşdeğerdir; örneğin `isilent`, `İSilent` kaydını bulur. Follow Ups’ta Enter ve boş sonuçtan takip başlatma tam eşleşen mevcut kişiyi seçer. Proje haritasındaki arama ve ödeme seçimi bölümleri güncellendi.

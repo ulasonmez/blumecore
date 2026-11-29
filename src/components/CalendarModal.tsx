@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth-context';
 import MinecraftPlayersTab from './MinecraftPlayersTab';
 import DiscordContactEditor from './DiscordContactEditor';
 import ChannelLinkEditor from './ChannelLinkEditor';
+import YoutuberNameEditor from './YoutuberNameEditor';
 import CustomerVideoLink from './CustomerVideoLink';
 import RecordModal, { type RecordEditData } from './RecordModal';
 import { PaymentStatusBadge } from './PaymentVideoLinks';
@@ -175,21 +176,21 @@ export default function CalendarModal({
         <div className={styles.overlay} onClick={onClose}>
             <div className={styles.modal} onClick={(e) => e.stopPropagation()} style={{ maxWidth: '500px' }}>
                 <div className={styles.header}>
-                    <div>
-                        <h2 className={styles.title} style={{ marginBottom: channelUrl ? '4px' : '0' }}>{title}</h2>
+                    <div className={styles.headerDetails}>
+                        <YoutuberNameEditor key={youtuberId} youtuberId={youtuberId} name={title} />
                         {channelUrl && (
                             <a
                                 href={channelUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                style={{ fontSize: '12px', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', gap: '4px' }}
+                                style={{ fontSize: '12px', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}
                                 onClick={(e) => e.stopPropagation()}
                             >
                                 <span style={{ textDecoration: 'underline' }}>Kanalı Ziyaret Et</span>
                             </a>
                         )}
                     </div>
-                    <button className={styles.closeBtn} onClick={onClose} style={{ alignSelf: 'flex-start' }}>
+                    <button type="button" aria-label="Kapat" className={styles.closeBtn} onClick={onClose} style={{ alignSelf: 'flex-start' }}>
                         <X size={24} />
                     </button>
                 </div>
