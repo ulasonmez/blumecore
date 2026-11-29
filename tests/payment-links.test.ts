@@ -6,7 +6,6 @@ import {
     convertLegacyLinks,
     getVideoPaymentStatus,
     getYoutuberVideoPaymentStatus,
-    matchesVideoSearch,
     readPaidVideos,
     resolveRecordPaidVideos,
 } from '../src/lib/payment-links';
@@ -62,13 +61,6 @@ test('Eski atama bağlantıları videoya çevrilir; düzenlenen kayıt hariç tu
     const records = [legacyRecord, { id: 'r2', type: 'income', paidVideos: [{ videoId: 'v2', coverage: 'partial' }] }];
     assert.equal(getVideoPaymentStatus(buildVideoPaymentMap(records, assignmentToVideo), 'v2'), 'paid');
     assert.equal(getVideoPaymentStatus(buildVideoPaymentMap(records, assignmentToVideo, 'old'), 'v2'), 'partial');
-});
-
-test('Video araması Türkçe büyük/küçük harf duyarsızdır', () => {
-    assert.ok(matchesVideoSearch('Minecraft, But You Milk Any Mob', 'milk'));
-    assert.ok(matchesVideoSearch('İnek Sağma Modu', 'inek'));
-    assert.ok(matchesVideoSearch('Herhangi', '  '));
-    assert.ok(!matchesVideoSearch('Tsunami', 'dragon'));
 });
 
 test('Aracı görünümü: durum YouTuber bazında hesaplanır; ödeme başka YouTuber atamasını ödemez', () => {

@@ -12,6 +12,7 @@ import ModModal from '@/components/ModModal';
 import ModDetailModal from '@/components/ModDetailModal';
 import { authenticatedFetch } from '@/lib/api-client';
 import { ModProject, resolveModLifecycleStatus } from '@/lib/mods/types';
+import { createSearchMatcher } from '@/lib/search';
 import { format } from 'date-fns';
 import { tr } from 'date-fns/locale';
 
@@ -381,18 +382,14 @@ export default function VideosPage() {
 
 
     // Filtering videos
-    const filteredVideos = videos.filter(v =>
-        v.title.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const matchesVideoSearch = createSearchMatcher(searchTerm);
+    const filteredVideos = videos.filter(v => matchesVideoSearch(v.title));
 
     // Filtering mods
-    const filteredMods = mods.filter(m => {
-        return (
-            m.displayName.toLowerCase().includes(modSearchTerm.toLowerCase()) ||
-            m.modKey.toLowerCase().includes(modSearchTerm.toLowerCase()) ||
-            m.githubRepository.toLowerCase().includes(modSearchTerm.toLowerCase())
-        );
-    });
+    const matchesModSearch = createSearchMatcher(modSearchTerm);
+    const filteredMods = mods.filter(m =>
+        matchesModSearch(m.displayName) || matchesModSearch(m.modKey) || matchesModSearch(m.githubRepository)
+    );
 
     const handleQuickSyncMod = async (modId: string, e: React.MouseEvent) => {
         e.stopPropagation();

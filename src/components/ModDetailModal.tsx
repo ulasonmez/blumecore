@@ -25,6 +25,7 @@ import {
 import { ModProject, YoutuberAccessSummary, LegacyUuidInfo } from '@/lib/mods/types';
 import { useAuth } from '@/lib/auth-context';
 import { authenticatedFetch } from '@/lib/api-client';
+import { createSearchMatcher } from '@/lib/search';
 import { format } from 'date-fns';
 import { tr } from 'date-fns/locale';
 
@@ -330,6 +331,8 @@ export default function ModDetailModal({
     if (!isOpen) return null;
 
     const githubRepoUrl = `https://github.com/${mod.githubOwner}/${mod.githubRepository}`;
+    const matchesYoutuberSearch = createSearchMatcher(youtuberSearchTerm);
+    const filteredYoutubers = isYoutuberDropdownOpen ? allYoutubers.filter(y => matchesYoutuberSearch(y.name)) : [];
 
     return (
         <div
@@ -731,14 +734,12 @@ export default function ModDetailModal({
                                                         zIndex: 20,
                                                         boxShadow: '0 8px 24px var(--shadow-color)'
                                                     }}>
-                                                        {allYoutubers.filter(y => y.name.toLowerCase().includes(youtuberSearchTerm.toLowerCase())).length === 0 ? (
+                                                        {filteredYoutubers.length === 0 ? (
                                                             <div style={{ padding: '10px', color: 'var(--text-secondary)', fontSize: '12px', textAlign: 'center' }}>
                                                                 Eşleşen YouTuber bulunamadı.
                                                             </div>
                                                         ) : (
-                                                            allYoutubers
-                                                                .filter(y => y.name.toLowerCase().includes(youtuberSearchTerm.toLowerCase()))
-                                                                .map(y => {
+                                                            filteredYoutubers.map(y => {
                                                                     const isSelected = selectedYoutuberId === y.id;
                                                                     return (
                                                                         <div

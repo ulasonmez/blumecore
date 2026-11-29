@@ -11,6 +11,7 @@ import { db } from '@/lib/firebase';
 import { collection, query, where, addDoc, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
 import { authenticatedFetch } from '@/lib/api-client';
+import { createSearchMatcher } from '@/lib/search';
 
 interface Group {
     id: string;
@@ -112,10 +113,10 @@ export default function CatalogPage() {
     };
 
     // Filter items if a specific group is clicked and by search query
+    const matchesSearch = createSearchMatcher(searchQuery);
     const filteredItems = items.filter((item) => {
         const matchesGroup = activeGroup ? item.groupId === activeGroup : true;
-        const matchesSearch = searchQuery.trim() === '' || item.name.toLowerCase().includes(searchQuery.toLowerCase().trim());
-        return matchesGroup && matchesSearch;
+        return matchesGroup && matchesSearch(item.name);
     });
 
     // Group items for display

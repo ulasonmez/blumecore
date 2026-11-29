@@ -9,6 +9,7 @@ import { db } from '@/lib/firebase';
 import { collection, query, where, addDoc, onSnapshot, doc, updateDoc, getDocs, getDoc, deleteField } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
 import { authenticatedFetch } from '@/lib/api-client';
+import { createSearchMatcher } from '@/lib/search';
 import PaymentVideoPicker, { type PayableVideo } from './PaymentVideoLinks';
 import {
     buildVideoPaymentMap,
@@ -231,6 +232,10 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
 
     const currentOptions = (recordType === 'income' || recordType === 'video') ? youtubers : teamMembers;
     const categoryLabel = (recordType === 'income' || recordType === 'video') ? 'YouTuber' : 'Ekip Üyesi';
+    const matchesPersonSearch = createSearchMatcher(personSearchTerm);
+    const matchesVideoSearch = createSearchMatcher(videoSearchTerm);
+    const filteredPeople = isPersonDropdownOpen ? currentOptions.filter(opt => matchesPersonSearch(opt.name)) : [];
+    const filteredVideos = isVideoDropdownOpen ? videos.filter(video => matchesVideoSearch(video.title)) : [];
     const assignmentToVideo = new Map(youtuberAssignments.map(a => [a.id, a.videoId]));
     const effectivePaidLinks = mergePaidVideos(paidLinks, convertLegacyLinks(legacyLinks, assignmentToVideo));
     const latestAssignedAt = new Map<string, number | null>();
@@ -492,12 +497,12 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
                                             zIndex: 10,
                                             boxShadow: '0 4px 12px var(--shadow-color)'
                                         }}>
-                                            {currentOptions.filter(opt => opt.name.toLowerCase().includes(personSearchTerm.toLowerCase())).length === 0 ? (
+                                            {filteredPeople.length === 0 ? (
                                                 <div style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: '13px', textAlign: 'center' }}>
                                                     Aramanıza uygun sonuç bulunamadı.
                                                 </div>
                                             ) : (
-                                                currentOptions.filter(opt => opt.name.toLowerCase().includes(personSearchTerm.toLowerCase())).map(opt => (
+                                                filteredPeople.map(opt => (
                                                     <div
                                                         key={opt.id}
                                                         onClick={() => {
@@ -605,12 +610,12 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
                                                 zIndex: 10,
                                                 boxShadow: '0 4px 12px var(--shadow-color)'
                                             }}>
-                                                {videos.filter(v => v.title.toLowerCase().includes(videoSearchTerm.toLowerCase())).length === 0 ? (
+                                                {filteredVideos.length === 0 ? (
                                                     <div style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: '13px', textAlign: 'center' }}>
                                                         Aramanıza uygun video bulunamadı.
                                                     </div>
                                                 ) : (
-                                                    videos.filter(v => v.title.toLowerCase().includes(videoSearchTerm.toLowerCase())).map(v => (
+                                                    filteredVideos.map(v => (
                                                         <div
                                                             key={v.id}
                                                             onClick={() => {

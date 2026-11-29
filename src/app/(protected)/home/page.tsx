@@ -18,6 +18,7 @@ import {
 } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
 import { DEFAULT_STATUSES_DATA, getStatusStyle } from '@/lib/statuses';
+import { createSearchMatcher, normalizeSearchText } from '@/lib/search';
 import { format } from 'date-fns';
 import { tr } from 'date-fns/locale';
 
@@ -164,20 +165,26 @@ export default function HomePage() {
 
     // Filtered Youtubers for the creation dropdown search
     const filteredYoutubers = useMemo(() => {
-        if (!ytSearchQuery.trim()) return youtubers;
-        return youtubers.filter(yt => 
-            yt.name.toLowerCase().includes(ytSearchQuery.toLowerCase())
-        );
+        const matchesSearch = createSearchMatcher(ytSearchQuery);
+        return youtubers.filter(yt => matchesSearch(yt.name));
     }, [ytSearchQuery, youtubers]);
 
     // Filtered & Searched Follow Ups
     const filteredFollowUps = useMemo(() => {
+        const matchesSearch = createSearchMatcher(searchQuery);
         return followUps.filter(f => {
-            const nameMatch = f.youtuberName.toLowerCase().includes(searchQuery.toLowerCase());
             const statusMatch = activeFilter === 'Tümü' || f.status === activeFilter;
-            return nameMatch && statusMatch;
+            return statusMatch && matchesSearch(f.youtuberName);
         });
     }, [followUps, searchQuery, activeFilter]);
+
+    const findYoutuberByName = (name: string) => {
+        const normalizedName = normalizeSearchText(name);
+        return youtubers.find(yt => yt.name === name) ??
+            youtubers.find(yt => normalizeSearchText(yt.name) === normalizedName);
+    };
+    const trimmedYoutuberQuery = ytSearchQuery.trim();
+    const matchingYoutuber = trimmedYoutuberQuery ? findYoutuberByName(trimmedYoutuberQuery) : undefined;
 
     const discordExportCategories = useMemo(
         () => buildFollowUpDiscordCategories(filteredFollowUps, youtubers, groups),
@@ -220,7 +227,7 @@ export default function HomePage() {
             let finalYoutuberName = youtuberNameInput.trim();
 
             if (selectedYoutuberId === 'NEW_YOUTUBER') {
-                const existingYt = youtubers.find(y => y.name.toLowerCase() === finalYoutuberName.toLowerCase());
+                const existingYt = findYoutuberByName(finalYoutuberName);
                 if (existingYt) {
                     finalYoutuberId = existingYt.id;
                     finalYoutuberName = existingYt.name;
@@ -475,7 +482,7 @@ export default function HomePage() {
                                 <button
                                     onClick={() => {
                                         const queryStr = searchQuery.trim();
-                                        const exactYt = youtubers.find(y => y.name.toLowerCase() === queryStr.toLowerCase());
+                                        const exactYt = findYoutuberByName(queryStr);
                                         if (exactYt) {
                                             setYoutuberNameInput(exactYt.name);
                                             setSelectedYoutuberId(exactYt.id);
@@ -562,15 +569,11 @@ export default function HomePage() {
                                             onKeyDown={(e) => {
                                                 if (e.key === 'Enter') {
                                                     e.preventDefault();
-                                                    const trimmed = ytSearchQuery.trim();
-                                                    if (trimmed) {
-                                                        const exactMatch = filteredYoutubers.find(
-                                                            yt => yt.name.toLowerCase() === trimmed.toLowerCase()
-                                                        );
-                                                        if (exactMatch) {
-                                                            handleSelectYoutuber(exactMatch);
+                                                    if (trimmedYoutuberQuery) {
+                                                        if (matchingYoutuber) {
+                                                            handleSelectYoutuber(matchingYoutuber);
                                                         } else {
-                                                            setYoutuberNameInput(trimmed);
+                                                            setYoutuberNameInput(trimmedYoutuberQuery);
                                                             setSelectedYoutuberId('NEW_YOUTUBER');
                                                             setShowYtDropdown(false);
                                                             setYtSearchQuery('');
@@ -583,10 +586,10 @@ export default function HomePage() {
                                         />
                                         {showYtDropdown && (
                                             <div className={styles.searchSelectDropdown}>
-                                                {ytSearchQuery.trim().length > 0 && (
+                                                {trimmedYoutuberQuery && !matchingYoutuber && (
                                                     <div
                                                         onClick={() => {
-                                                            setYoutuberNameInput(ytSearchQuery.trim());
+                                                            setYoutuberNameInput(trimmedYoutuberQuery);
                                                             setSelectedYoutuberId('NEW_YOUTUBER');
                                                             setShowYtDropdown(false);
                                                             setYtSearchQuery('');
@@ -594,7 +597,7 @@ export default function HomePage() {
                                                         className={styles.searchSelectItemCreate}
                                                     >
                                                         <Plus size={14} style={{ marginRight: '6px' }} />
-                                                        <strong>"{ytSearchQuery.trim()}"</strong> yeni YouTuber olarak ekle
+                                                        <strong>"{trimmedYoutuberQuery}"</strong> yeni YouTuber olarak ekle
                                                     </div>
                                                 )}
                                                 {filteredYoutubers.map(yt => (
@@ -606,7 +609,7 @@ export default function HomePage() {
                                                         {yt.name}
                                                     </div>
                                                 ))}
-                                                {filteredYoutubers.length === 0 && !ytSearchQuery.trim() && (
+                                                {filteredYoutubers.length === 0 && !trimmedYoutuberQuery && (
                                                     <div className={styles.searchSelectItemEmpty}>
                                                         Eşleşen YouTuber bulunamadı.
                                                     </div>

@@ -8,12 +8,12 @@ import styles from './PaymentVideoLinks.module.css';
 import {
     PAYMENT_STATUS_LABELS,
     getVideoPaymentStatus,
-    matchesVideoSearch,
     type PaidVideoLink,
     type PaymentCoverage,
     type VideoPaymentStatus,
     type VideoPaymentSummary,
 } from '@/lib/payment-links';
+import { createSearchMatcher } from '@/lib/search';
 
 export function PaymentStatusBadge({ status, compact = false }: { status: VideoPaymentStatus; compact?: boolean }) {
     const Icon = status === 'paid' ? CheckCircle2 : status === 'partial' ? CircleDashed : XCircle;
@@ -45,7 +45,8 @@ interface PaymentVideoPickerProps {
 export default function PaymentVideoPicker({ videos, otherPayments, value, onChange, disabled }: PaymentVideoPickerProps) {
     const [search, setSearch] = useState('');
     const selected = new Map(value.map(link => [link.videoId, link.coverage]));
-    const visible = videos.filter(video => matchesVideoSearch(video.title, search));
+    const matchesSearch = createSearchMatcher(search);
+    const visible = videos.filter(video => matchesSearch(video.title));
 
     const toggle = (videoId: string) => {
         if (selected.has(videoId)) {

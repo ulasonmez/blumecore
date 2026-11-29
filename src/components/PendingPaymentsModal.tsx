@@ -8,6 +8,7 @@ import { db } from '@/lib/firebase';
 import { collection, query, where, addDoc, deleteDoc, doc, updateDoc, onSnapshot, writeBatch } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
 import { groupPendingPayments, type GroupedPendingPayment, type PendingPayment } from '@/lib/pending-payments';
+import { createSearchMatcher } from '@/lib/search';
 
 interface PendingPaymentsModalProps {
     isOpen: boolean;
@@ -160,9 +161,8 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
         }
     };
 
-    const filteredYoutubers = youtubers.filter(yt =>
-        yt.name.toLowerCase().includes(ytSearchTerm.toLowerCase())
-    );
+    const matchesYoutuberSearch = createSearchMatcher(ytSearchTerm);
+    const filteredYoutubers = youtubers.filter(yt => matchesYoutuberSearch(yt.name));
 
     return (
         <div className={modalStyles.overlay} onClick={onClose} style={{ zIndex: 101 }}>

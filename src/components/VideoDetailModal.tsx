@@ -23,6 +23,7 @@ import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
 import { authenticatedFetch } from '@/lib/api-client';
 import { ModProject, YoutuberModAccess } from '@/lib/mods/types';
+import { createSearchMatcher } from '@/lib/search';
 import ModModal from './ModModal';
 import YoutuberModAccessModal from './YoutuberModAccessModal';
 import CustomerVideoLink from './CustomerVideoLink';
@@ -217,10 +218,10 @@ export default function VideoDetailModal({
 
     if (!isOpen || typeof document === 'undefined') return null;
 
+    const matchesModSearch = createSearchMatcher(modSearchTerm);
     const availableModsToLink = allMods.filter(
         (m) => !linkedMods.some((lm) => lm.id === m.id) &&
-            (m.displayName.toLowerCase().includes(modSearchTerm.toLowerCase()) ||
-                m.modKey.toLowerCase().includes(modSearchTerm.toLowerCase()))
+            (matchesModSearch(m.displayName) || matchesModSearch(m.modKey))
     );
 
     return createPortal(

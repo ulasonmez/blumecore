@@ -134,13 +134,6 @@ export function getYoutuberVideoPaymentStatus(
     return map ? getVideoPaymentStatus(map, videoId) : 'unpaid';
 }
 
-/** Arama için Türkçe duyarlı, küçük harfe çevrilmiş karşılaştırma. */
-export function matchesVideoSearch(title: string, term: string): boolean {
-    const needle = term.trim().toLocaleLowerCase('tr');
-    if (!needle) return true;
-    return title.toLocaleLowerCase('tr').includes(needle);
-}
-
 export const PAYMENT_STATUS_LABELS: Record<VideoPaymentStatus, string> = {
     paid: 'Ödendi',
     partial: 'Kısmi ödendi',
