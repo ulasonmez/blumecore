@@ -1,3 +1,4 @@
+import { normalizeCustomerVideoUrl } from '@/lib/customer-video-url';
 import React, { useState, useEffect } from 'react';
 import { Trash2, Edit2, PlayCircle, Link as LinkIcon, AlertCircle } from 'lucide-react';
 import styles from './VideoGridItem.module.css';
@@ -31,6 +32,7 @@ export function VideoGridItem({
     const [editTempUrl, setEditTempUrl] = useState(video.url);
     const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState('');
+    const catalogVideoUrl = normalizeCustomerVideoUrl(video.url);
 
     useEffect(() => {
         if (!isEditing) {
@@ -60,25 +62,20 @@ export function VideoGridItem({
         e.stopPropagation();
 
         const trimmedTitle = editTempTitle.trim();
-        const trimmedUrl = editTempUrl.trim();
+        const updatedVideoUrl = normalizeCustomerVideoUrl(editTempUrl);
 
         if (!trimmedTitle) {
             setError('Lütfen bir video başlığı girin.');
             return;
         }
 
-        if (!trimmedUrl) {
-            setError('Lütfen bir video linki girin.');
-            return;
-        }
-
-        if (!trimmedUrl.startsWith('http://') && !trimmedUrl.startsWith('https://')) {
-            setError('Geçerli bir URL giriniz (https://...)');
+        if (!updatedVideoUrl) {
+            setError('Geçerli bir HTTPS YouTube video bağlantısı girin.');
             return;
         }
 
         // If no changes were made
-        if (trimmedTitle === video.title && trimmedUrl === video.url) {
+        if (trimmedTitle === video.title && updatedVideoUrl === video.url) {
             setIsEditing(false);
             return;
         }
@@ -88,7 +85,7 @@ export function VideoGridItem({
 
         try {
             if (onUpdateVideo) {
-                await onUpdateVideo(video.id, trimmedTitle, trimmedUrl);
+                await onUpdateVideo(video.id, trimmedTitle, updatedVideoUrl);
             } else if (onUpdateTitle) {
                 await onUpdateTitle(video.id, trimmedTitle);
             }
@@ -207,15 +204,17 @@ export function VideoGridItem({
                                 </span>
                             )}
                         </div>
-                        <a
-                            href={video.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={styles.link}
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            Videoya Git
-                        </a>
+                        {catalogVideoUrl && (
+                            <a
+                                href={catalogVideoUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={styles.link}
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                Videoya Git
+                            </a>
+                        )}
                     </div>
                 </>
             )}

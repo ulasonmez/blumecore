@@ -1,3 +1,4 @@
+import { readJsonObject } from '@/lib/request-security';
 import { NextRequest, NextResponse } from 'next/server';
 import { handleVideoAssignmentModAccess } from '@/lib/mods/mod-service';
 import { requireOwnerUser } from '@/lib/server-auth';
@@ -16,7 +17,7 @@ export async function POST(
 
         let body: Record<string, unknown>;
         try {
-            body = await request.json();
+            body = await readJsonObject(request);
         } catch {
             return NextResponse.json({ error: 'Geçersiz istek gövdesi.' }, { status: 400 });
         }

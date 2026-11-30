@@ -15,7 +15,7 @@ export default async function ProtectedServerLayout({
     const result = await verifySessionCookieOwner(sessionCookie);
 
     if (!result.ok) {
-        if (result.reason === 'missing') {
+        if (result.reason === 'missing' || result.reason === 'revoked_or_invalid') {
             redirect('/login');
         }
         // If revoked, invalid, unauthorized UID, or missing admin env -> redirect to unauthorized error

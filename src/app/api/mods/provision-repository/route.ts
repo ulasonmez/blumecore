@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { readJsonObject } from '@/lib/request-security';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { requireOwnerUser } from '@/lib/server-auth';
@@ -47,7 +49,7 @@ export async function POST(request: NextRequest) {
 
     let body: Record<string, unknown>;
     try {
-        body = await request.json();
+        body = await readJsonObject(request);
     } catch {
         return NextResponse.json({ error: 'Geçersiz istek gövdesi.' }, { status: 400 });
     }
@@ -60,7 +62,7 @@ export async function POST(request: NextRequest) {
         validateModRepositoryName(rawModId);
     } catch (valErr) {
         return NextResponse.json(
-            { error: valErr instanceof Error ? valErr.message : 'Geçersiz Mod ID formatı.' },
+            { error: valErr instanceof GitHubApiError ? valErr.message : 'Geçersiz Mod ID formatı.' },
             { status: 400 }
         );
     }
@@ -186,30 +188,31 @@ export async function POST(request: NextRequest) {
                 after(async () => {
                     try {
                         await processSyncJob(initialJobId!, 'provision-initial-sync-worker');
-                    } catch (e) {
-                        console.warn(`[provisionInitialSync] Job ${initialJobId} failed:`, e);
+                    } catch {
+                        console.warn('[mods/provision-repository]', { code: 'INITIAL_SYNC_FAILED', jobId: initialJobId });
                     }
                 });
             } catch {
                 // Not in request context
             }
-        } catch (firestoreErr) {
-            // Partial failure: GitHub repo was created, but Firestore record failed.
-            // DO NOT delete repository on GitHub!
+        } catch {
+            const requestId = randomUUID();
+            const code = 'REPOSITORY_PROVISION_FIRESTORE_FAILED';
+            console.error('[mods/provision-repository]', { requestId, code });
             await logAudit({
                 eventType: 'REPOSITORY_PROVISION_FIRESTORE_FAILED',
                 actorUserId: userId,
                 timestamp: Date.now(),
                 modId: rawModId,
                 owner,
-                details: {
-                    error: firestoreErr instanceof Error ? firestoreErr.message : 'Firestore error'
-                }
+                details: { requestId, code }
             });
 
             return NextResponse.json(
                 {
                     error: 'Repository oluşturuldu ancak BlumeCore kaydı tamamlanamadı. Yeniden içe aktarabilirsiniz.',
+                    code,
+                    requestId,
                     partialFailure: true,
                     repositoryUrl: provisionResult.repositoryUrl,
                     branch: effectiveBranch,
@@ -251,8 +254,11 @@ export async function POST(request: NextRequest) {
             { status: 201 }
         );
     } catch (err: unknown) {
-        const errorMsg = err instanceof Error ? err.message : 'Repository oluşturulurken bir hata oluştu.';
-        const statusCode = err instanceof GitHubApiError ? err.statusCode : 500;
+        const requestId = randomUUID();
+        const code = 'REPOSITORY_PROVISION_FAILED';
+        const providerStatus = err instanceof GitHubApiError ? err.statusCode : undefined;
+        const status = providerStatus === 429 ? 429 : providerStatus ? 502 : 500;
+        console.error('[mods/provision-repository]', { requestId, code, providerStatus });
 
         await logAudit({
             eventType: 'REPOSITORY_PROVISION_FAILED',
@@ -260,10 +266,14 @@ export async function POST(request: NextRequest) {
             timestamp: Date.now(),
             modId: rawModId,
             owner,
-            details: { error: errorMsg }
+            details: { requestId, code, providerStatus: providerStatus ?? null }
         });
 
-        return NextResponse.json({ error: errorMsg }, { status: statusCode });
+        return NextResponse.json({
+            error: status === 429 ? 'GitHub istek sınırı aşıldı.' : 'GitHub deposu oluşturulamadı.',
+            code,
+            requestId
+        }, { status });
     } finally {
         activeProvisioningLocks.delete(lockKey);
     }

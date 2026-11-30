@@ -1,4 +1,5 @@
-export function normalizeCustomerVideoUrl(value: string): string | null {
+export function normalizeCustomerVideoUrl(value: unknown): string | null {
+    if (typeof value !== 'string') return null;
     const trimmed = value.trim();
     if (!trimmed) return '';
     try {

@@ -1,5 +1,6 @@
 'use client';
 
+import { normalizeCustomerVideoUrl } from '@/lib/customer-video-url';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -234,6 +235,8 @@ export default function VideoDetailModal({
             (matchesModSearch(m.displayName) || matchesModSearch(m.modKey))
     );
 
+    const catalogVideoUrl = normalizeCustomerVideoUrl(video.url);
+
     return createPortal(
         <div className={styles.overlay} onClick={onClose}>
             <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
@@ -255,17 +258,19 @@ export default function VideoDetailModal({
 
                     <h2 className={styles.videoTitle}>{video.title}</h2>
 
-                    <div className={styles.actionRow}>
-                        <a
-                            href={video.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={styles.youtubeBtn}
-                        >
-                            <ExternalLink size={14} />
-                            <span>YouTube&apos;da Aç</span>
-                        </a>
-                    </div>
+                    {catalogVideoUrl && (
+                        <div className={styles.actionRow}>
+                            <a
+                                href={catalogVideoUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={styles.youtubeBtn}
+                            >
+                                <ExternalLink size={14} />
+                                <span>YouTube&apos;da Aç</span>
+                            </a>
+                        </div>
+                    )}
                 </div>
 
                 {/* Content */}

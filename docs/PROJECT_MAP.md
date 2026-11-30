@@ -6,7 +6,7 @@
 
 BlumeCore, tek sahibinin YouTuber ilişkilerini, takip süreçlerini, video atamalarını, gelir/giderlerini, ekibini ve Minecraft mod erişimlerini yönettiği özel bir yönetim uygulamasıdır. Minecraft oyuncu UUID'leri, izin verilen modların GitHub depolarındaki README allowlist içeriğine senkronize edilir.
 
-- Next.js App Router **16.1.6**, React **19.2.3**, TypeScript strict; sürümler için asıl kaynak `package.json` ve `package-lock.json`.
+- Next.js App Router **16.4.6**, React **19.2.9**, TypeScript strict; sürümler için asıl kaynak `package.json` ve `package-lock.json`.
 - Firebase Authentication + Firestore; tarayıcı için `src/lib/firebase.ts`, sunucu için `src/lib/firebase-admin.ts`.
 - CSS Modules ve `src/app/globals.css`; Lucide ikonları, date-fns tarih işlemleri, dnd-kit sürükleme/sıralama.
 - Ayrı backend uygulaması yok; sunucu uçları `src/app/api` altındaki Next.js route handler'larıdır.
@@ -120,7 +120,7 @@ Takip aşamalarının kayıtlı özel renkleri arka plan/kenarlık tonunu belirl
 
 Sayfaların önemli bir kısmı `onSnapshot` ile Firestore'dan canlı veri dinler ve bazı CRUD işlemlerini doğrudan tarayıcı SDK'sıyla yapar. Dolayısıyla her ekran değişikliği bir API değişikliği değildir. Mod senkronizasyonu, oyuncu yönetiminin API akışı ve ilişkili silmeler sunucu tarafında da iş kuralları uygular.
 
-`src/lib/minecraft-players.ts` hem ortak tip/UUID doğrulama yardımcılarını hem istemci Firestore yardımcılarını içerir. Güncel `MinecraftPlayersTab` istekleri `authenticatedFetch` üzerinden API'lere gider; sadece eski istemci yardımcılarını düzenlemek bu ekranı değiştirmeyebilir.
+`src/lib/minecraft-players.ts` ortak tip/UUID doğrulamasını ve tarayıcının salt okunur oyuncu aboneliğini içerir. `MinecraftPlayersTab` yazmaları `authenticatedFetch` ile oyuncu API'lerine gider. `firestore.rules` istemciyi kullanılan üst düzey koleksiyon ve işlemlerle sınırlar. Mod, oyuncu ve erişim verileri tarayıcıda salt okunur. Denetim kayıtları, kuyruk, çalışma geçmişi ve erişim olayları Firebase Admin'e ayrılmıştır.
 
 | Firestore koleksiyonları | Rolü ve model kaynağı |
 | --- | --- |
@@ -135,7 +135,10 @@ Sayfaların önemli bir kısmı `onSnapshot` ile Firestore'dan canlı veri dinle
 | `mod_projects`, `video_mod_projects` | Mod yapılandırması ve video–mod bağlantıları; `src/lib/mods/types.ts` |
 | `youtuber_mod_access`, `mod_access_events` | Erişim, kaynakları, manuel kararlar ve erişim olayları; `src/lib/mods/types.ts` |
 | `github_sync_jobs`, `github_sync_runs` | Kalıcı işler ve çalışma sonuçları; `src/lib/mods/types.ts`, `src/lib/mods/mod-service.ts` |
+| `auth_revocations` | Sahip UID’siyle anahtarlanan sunucu kaydı. `revokeTime` saniye cinsinden, Firestore kuralları ID tokenının `auth_time` değerini bununla karşılaştırır |
 | `audit_logs` | Oyuncu/depo/mod işlemlerinin denetim kaydı; `src/lib/audit-log.ts` |
+
+Video kataloğunda ekleme, URL düzenleme ve bağlantı gösterimi `src/lib/customer-video-url.ts` içindeki HTTPS YouTube video doğrulamasını kullanır. Eski geçersiz bağlantılar tıklanabilir olarak gösterilmez.
 
 Koleksiyon adlarında büyük/küçük harf önemlidir (`pendingPayments`, `globalMinecraftPlayers`). Tarih biçimleri tüm koleksiyonlarda aynı değildir: mod tipleri milisaniye sayıları kullanırken bazı istemci akışları Firestore Timestamp/Date dönüştürür. Değiştirdiğin alanın okuyan ve yazan tarafını birlikte incele. Sorgu değişikliklerinde `firestore.indexes.json` dosyasını kontrol et.
 
@@ -143,9 +146,11 @@ Koleksiyon adlarında büyük/küçük harf önemlidir (`pendingPayments`, `glob
 
 ### Oturum ve tek sahip modeli
 
-Giriş ekranı Firebase kimlik doğrulamasının ardından `src/app/api/auth/session/route.ts` üzerinden `__session` çerezi oluşturur. `src/app/(protected)/layout.tsx`, `verifySessionCookieOwner` ile sunucuda kontrol yapar. `src/lib/api-client.ts` içindeki `authenticatedFetch`, API isteklerine Firebase ID token ekler; 401 durumunda bir kez token yeniler. Oturum endpoint'i çıkış/yönlendirme döngüsüne girmemek için özel ele alınır.
+Giriş ekranı Firebase kimlik doğrulamasından sonra `src/app/api/auth/session/route.ts` üzerinden 12 saatlik `__session` çerezi oluşturur. Firebase ID tokenı iptal kontrolünden geçmeli ve Firebase girişi son 5 dakika içinde yapılmış olmalı. `src/app/(protected)/layout.tsx` çerezin iptalini, yaşını ve sahip kimliğini denetler. Ayarlar’daki tüm cihazlardan çıkış, `src/lib/session-revocation.ts` ile önce Firestore erişim eşiğini kaydeder, ardından Firebase tokenlarını iptal eder. Giriş temizliği aynı ucu Bearer olmadan çağırıp tarayıcı çerezini temizler.
 
-`requireOwnerUser`, doğrulanmış UID'yi sunucu değişkeni `ADMIN_FIREBASE_UID` ile karşılaştırır; eksik yapılandırmada erişimi reddeder. Firestore ve Storage kuralları da sabit sahip UID'sine kilitlidir; yapılandırılan sahip, bu kurallar ve giriş ekranındaki `AUTHORIZED_OWNER_UID` birbiriyle uyumlu olmalıdır. `userId` alanlarının bulunması uygulamanın çok kiracılı olduğu anlamına gelmez. `ProtectedRoute.tsx` istemci yardımcı bileşenidir; asıl sayfa koruması sunucu layout'undadır.
+`requireOwnerUser` doğrulanmış UID'yi `ADMIN_FIREBASE_UID` ile karşılaştırır ve eksik yapılandırmada erişimi reddeder. Yönetim yazmaları iptal kontrolü yapılan Firebase Bearer tokenı gerektirir. Oturum çerezi salt okunur yönetim API isteklerinde de kabul edilir. `authenticatedFetch` token ekler ve normal uçlarda 401 olursa bir kez yeniler. Oturum POST ve DELETE işlemlerinde tam origin kontrolü, gövdeli API işlemlerinde JSON içerik türü ve nesne kontrolü `src/lib/request-security.ts` içindedir. Firestore ve Storage kurallarındaki sabit UID, ilgili ortamın sunucu sahibiyle eşleşmelidir.
+
+`next.config.ts` API yanıtlarına `private, no-store`, sayfalara çerçeveleme, MIME ve referrer korumaları ekler. Script CSP’si `Report-Only` modundadır.
 
 ### Mod oluşturma ve ilk senkronizasyon
 
@@ -247,7 +252,9 @@ Değerleri buraya kopyalama. Kaynak kodun kullandığı değişkenler:
 - Sahip ve görev doğrulaması: `ADMIN_FIREBASE_UID`, `CRON_SECRET`.
 - Apps Script müşteri videosu entegrasyonu: `CUSTOMER_VIDEO_SYNC_SECRET` (en az 32 karakter; yoksa uçlar kapalı), opsiyonel `CUSTOMER_VIDEO_AUTO_THRESHOLD` (0 < değer ≤ 1, varsayılan 0,85).
 - GitHub: `GITHUB_TOKEN`, `GITHUB_ALLOWED_OWNER`, `GITHUB_API_VERSION`; varsayılanlar `src/lib/github/client.ts` içindedir.
-- `MOCK_AUTH` ve `NODE_ENV === 'test'` test doğrulama yollarını açar; üretim kurulumunun parçası değildir.
+- `SESSION_ALLOWED_ORIGINS`: Ek alan adları için virgülle ayrılmış tam origin listesi. Varsayılan Production alanı ve Vercel sistem URL'leri kodda tanınır. Yerelde loopback kabul edilir.
+- Vercel ortamında `MOCK_AUTH` tanımlıysa derleme durur. Testler Firebase Admin metotlarını test sürecinde taklit eder.
+- Preview erişimi için Vercel Authentication kullanılır. Preview erişimi açılacaksa ayrı Firebase projesi ve GitHub kimliğiyle kurulur. Production’a ait tarayıcı Firebase ayarları Production kapsamına taşınmalıdır.
 
 `firebase.json`, `firestore.rules`, `firestore.indexes.json`, `storage.rules` Firebase yapılandırmasını; `vercel.json` cron tanımını tutar. Yerel `.env*`, `.vercel`, `.next`, `node_modules`, loglar ve derleme çıktıları proje hafızasının kaynağı değildir.
 

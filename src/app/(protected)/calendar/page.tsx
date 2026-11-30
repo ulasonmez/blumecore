@@ -1,5 +1,6 @@
 'use client';
 
+import { normalizeCustomerVideoUrl } from '@/lib/customer-video-url';
 import { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2, Edit2 } from 'lucide-react';
 import {
@@ -329,6 +330,7 @@ export default function CalendarPage() {
 
                     {selectedDateAssignments.map((assignment) => {
                         const videoInfo = videos.find(v => v.id === assignment.videoId);
+                        const catalogVideoUrl = normalizeCustomerVideoUrl(videoInfo?.url);
                         const youtuberName = youtubers.find(y => y.id === assignment.youtuberId)?.name || assignment.name || 'Bilinmiyor';
 
                         return (
@@ -357,8 +359,8 @@ export default function CalendarPage() {
                                 <div style={{ color: 'var(--text-primary)', fontSize: '14px', lineHeight: '1.4' }}>
                                     {videoInfo ? videoInfo.title : 'Bilinmeyen Video'}
                                 </div>
-                                {videoInfo && (
-                                    <a href={videoInfo.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '12px', color: 'var(--accent-blue)', display: 'inline-block' }}>
+                                {catalogVideoUrl && (
+                                    <a href={catalogVideoUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '12px', color: 'var(--accent-blue)', display: 'inline-block' }}>
                                         Kanalda İzle
                                     </a>
                                 )}

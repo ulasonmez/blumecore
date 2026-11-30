@@ -1,3 +1,4 @@
+import { readJsonObject } from '@/lib/request-security';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { processSyncJob } from '@/lib/mods/mod-service';
@@ -13,7 +14,7 @@ export async function POST(request: NextRequest) {
 
         let body: Record<string, unknown>;
         try {
-            body = await request.json();
+            body = await readJsonObject(request);
         } catch {
             return NextResponse.json({ error: 'Geçersiz istek gövdesi.' }, { status: 400 });
         }

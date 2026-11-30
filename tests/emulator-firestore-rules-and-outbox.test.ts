@@ -8,9 +8,9 @@ import {
     assertFails,
     assertSucceeds
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { initializeApp, getApps } from 'firebase/app';
-import { AUTHORIZED_FIREBASE_UID } from '../src/lib/server-auth';
+import { AUTHORIZED_FIREBASE_UID } from './helpers/firebase-auth';
 
 import * as net from 'node:net';
 
@@ -79,40 +79,59 @@ describe('Real Firestore Rules & Transaction Outbox Emulator Tests', () => {
     });
 
     describe('1. Real Firestore Security Rules Lock Verification', () => {
-        it('should ALLOW read and write for the single authorized BlumeCore owner UID', async (t) => {
+        it('allows catalog and calendar edits while keeping server collections read-only or private', async (t) => {
             if (!emulatorAvailable) {
                 t.skip('Firestore emulator not running on port 8080');
                 return;
             }
-            const ownerContext = testEnv.authenticatedContext(AUTHORIZED_FIREBASE_UID);
-            const ownerDb = ownerContext.firestore();
+            const ownerDb = testEnv.authenticatedContext(AUTHORIZED_FIREBASE_UID).firestore();
+            const catalogRef = doc(ownerDb, 'youtubers', 'yt-test-1');
+            const calendarRef = doc(ownerDb, 'assignments', 'assignment-1');
+            const recordRef = doc(ownerDb, 'records', 'record-1');
+            for (const ref of [catalogRef, calendarRef, recordRef]) {
+                await assertSucceeds(setDoc(ref, { userId: AUTHORIZED_FIREBASE_UID }));
+                await assertSucceeds(updateDoc(ref, { note: 'Updated' }));
+                await assertSucceeds(getDoc(ref));
+            }
+            await assertFails(deleteDoc(catalogRef));
+            await assertFails(deleteDoc(calendarRef));
+            await assertSucceeds(deleteDoc(recordRef));
 
-            // 1. Write to mod_projects
-            const modRef = doc(ownerDb, 'mod_projects', 'mod-test-1');
-            await assertSucceeds(
-                setDoc(modRef, {
-                    name: 'Test Mod',
-                    status: 'ACTIVE',
-                    createdAt: Date.now()
-                })
-            );
+            await testEnv.withSecurityRulesDisabled(async (context) => {
+                for (const collection of ['mod_projects', 'audit_logs', 'github_sync_jobs', 'github_sync_runs', 'mod_access_events']) {
+                    await setDoc(doc(context.firestore(), collection, 'existing'), { state: 'existing' });
+                }
+            });
+            const modRef = doc(ownerDb, 'mod_projects', 'existing');
+            await assertSucceeds(getDoc(modRef));
+            await assertFails(updateDoc(modRef, { state: 'updated' }));
 
-            // 2. Read from mod_projects
-            const snap = await assertSucceeds(getDoc(modRef));
-            assert.strictEqual(snap.exists(), true);
-            assert.strictEqual(snap.data()?.name, 'Test Mod');
+            for (const collection of ['audit_logs', 'github_sync_jobs', 'github_sync_runs', 'mod_access_events', 'unlisted']) {
+                const existing = doc(ownerDb, collection, 'existing');
+                await assertFails(getDoc(existing));
+                await assertFails(updateDoc(existing, { state: 'updated' }));
+                await assertFails(deleteDoc(existing));
+                await assertFails(setDoc(doc(ownerDb, collection, 'new'), { state: 'new' }));
+            }
+        });
 
-            // 3. Write to youtubers
-            const ytRef = doc(ownerDb, 'youtubers', 'yt-test-1');
-            await assertSucceeds(
-                setDoc(ytRef, {
-                    name: 'Test YouTuber',
-                    createdAt: Date.now()
-                })
-            );
-
-            // 4. Delete document
-            await assertSucceeds(deleteDoc(modRef));
+        it('applies the server revocation cutoff to direct browser access', async (t) => {
+            if (!emulatorAvailable) {
+                t.skip('Firestore emulator not running on port 8080');
+                return;
+            }
+            const cutoff = 1_800_000_000;
+            const old = testEnv.authenticatedContext(AUTHORIZED_FIREBASE_UID, { auth_time: cutoff }).firestore();
+            const fresh = testEnv.authenticatedContext(AUTHORIZED_FIREBASE_UID, { auth_time: cutoff + 1 }).firestore();
+            await testEnv.withSecurityRulesDisabled(async (context) => {
+                await setDoc(doc(context.firestore(), 'auth_revocations', AUTHORIZED_FIREBASE_UID), { revokeTime: cutoff });
+            });
+            await assertFails(getDoc(doc(old, 'youtubers', 'catalog')));
+            await assertFails(setDoc(doc(old, 'records', 'calendar'), { userId: AUTHORIZED_FIREBASE_UID }));
+            await assertSucceeds(setDoc(doc(fresh, 'records', 'calendar'), { userId: AUTHORIZED_FIREBASE_UID }));
+            await assertFails(deleteDoc(doc(fresh, 'auth_revocations', AUTHORIZED_FIREBASE_UID)));
+            await assertSucceeds(setDoc(doc(fresh, 'user_settings', AUTHORIZED_FIREBASE_UID), { showIncomeTotals: true }));
+            await assertFails(setDoc(doc(fresh, 'user_settings', 'other-profile'), { showIncomeTotals: true }));
         });
 
         it('should DENY read and write for any other authenticated Firebase UID', async (t) => {

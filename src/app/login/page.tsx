@@ -7,32 +7,30 @@ import { auth } from '@/lib/firebase';
 import { useAuth } from '@/lib/auth-context';
 import styles from './Login.module.css';
 
-const AUTHORIZED_OWNER_UID = 'Vkp7vtLHSuPZyXU8ohOZqvRoeE22';
-
 export default function LoginPage() {
     const [nickname, setNickname] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [isNavigating, setIsNavigating] = useState(false);
 
     const searchParams = useSearchParams();
+    const isUnauthorized = searchParams.get('error') === 'unauthorized';
+    const visibleError = error || (isUnauthorized && !loading
+        ? 'Bu hesaba BlumeCore için erişim izni verilmemiştir. Sadece yetkili yönetici giriş yapabilir.'
+        : '');
     const { user, loading: authLoading } = useAuth();
 
     const sessionCheckInitiatedRef = useRef(false);
+    const manualSignInRef = useRef(false);
     const isNavigatingRef = useRef(false);
-
-    useEffect(() => {
-        if (searchParams.get('error') === 'unauthorized') {
-            setError('Bu hesaba BlumeCore için erişim izni verilmemiştir. Sadece yetkili yönetici giriş yapabilir.');
-        }
-    }, [searchParams]);
 
     // Handle existing client Firebase session (Rule 3 & 4)
     useEffect(() => {
-        if (authLoading) return;
+        if (authLoading || manualSignInRef.current) return;
 
         // If URL explicitly flags unauthorized, cleanly reset without auto-login loop
-        if (searchParams.get('error') === 'unauthorized') {
+        if (isUnauthorized) {
             if (user) {
                 signOut(auth).catch(() => {});
                 fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
@@ -41,14 +39,6 @@ export default function LoginPage() {
         }
 
         if (!user) return;
-
-        // Reject non-owner client session immediately
-        if (user.uid !== AUTHORIZED_OWNER_UID) {
-            signOut(auth).catch(() => {});
-            fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
-            setError('Bu hesaba BlumeCore için erişim izni verilmemiştir.');
-            return;
-        }
 
         // Single-flight in-flight guard (Rule 3)
         if (sessionCheckInitiatedRef.current) return;
@@ -67,6 +57,7 @@ export default function LoginPage() {
                     if (checkData.authenticated === true) {
                         if (!isNavigatingRef.current) {
                             isNavigatingRef.current = true;
+                            setIsNavigating(true);
                             window.location.replace('/home');
                         }
                         return;
@@ -86,6 +77,7 @@ export default function LoginPage() {
                     if (sessionData.success || sessionData.status === 'success') {
                         if (!isNavigatingRef.current) {
                             isNavigatingRef.current = true;
+                            setIsNavigating(true);
                             window.location.replace('/home');
                         }
                         return;
@@ -104,26 +96,18 @@ export default function LoginPage() {
                 setError('Oturum kontrol edilirken bir hata oluştu. Lütfen tekrar giriş yapın.');
             }
         })();
-    }, [user, authLoading, searchParams]);
+    }, [user, authLoading, isUnauthorized]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (loading || isNavigatingRef.current) return;
+        if (manualSignInRef.current || isNavigatingRef.current) return;
+        manualSignInRef.current = true;
         setError('');
         setLoading(true);
 
         try {
             const formattedEmail = `${nickname.trim().toLowerCase()}@blumecore.app`;
             const cred = await signInWithEmailAndPassword(auth, formattedEmail, password);
-
-            // Strict client verification
-            if (cred.user.uid !== AUTHORIZED_OWNER_UID) {
-                await signOut(auth);
-                await fetch('/api/auth/session', { method: 'DELETE' });
-                setError('Bu hesaba BlumeCore için erişim izni verilmemiştir.');
-                setLoading(false);
-                return;
-            }
 
             // Retrieve current ID token
             const idToken = await cred.user.getIdToken();
@@ -140,7 +124,6 @@ export default function LoginPage() {
                 await fetch('/api/auth/session', { method: 'DELETE' });
                 const sessionData = await sessionRes.json().catch(() => ({}));
                 setError(sessionData.error || 'Oturum oluşturulamadı: Yetkisiz hesap.');
-                setLoading(false);
                 return;
             }
 
@@ -149,12 +132,12 @@ export default function LoginPage() {
                 await signOut(auth);
                 await fetch('/api/auth/session', { method: 'DELETE' });
                 setError(sessionData.error || 'Oturum doğrulanamadı.');
-                setLoading(false);
                 return;
             }
 
             // Full page navigation ensures __session cookie is attached to /home request (Rule 2)
             isNavigatingRef.current = true;
+            setIsNavigating(true);
             window.location.replace('/home');
         } catch (err: unknown) {
             console.error("Auth error:", err);
@@ -166,11 +149,13 @@ export default function LoginPage() {
             } else {
                 setError('Giriş yapılırken bir hata oluştu. Lütfen tekrar deneyin.');
             }
+        } finally {
+            manualSignInRef.current = false;
             setLoading(false);
         }
     };
 
-    if (isNavigatingRef.current) {
+    if (isNavigating) {
         return (
             <div className={styles.container}>
                 <div className={styles.card} style={{ textAlign: 'center' }}>
@@ -190,7 +175,7 @@ export default function LoginPage() {
                     BlumeCore özel yönetim paneline erişmek için oturum açın
                 </p>
 
-                {error && <div className={styles.error}>{error}</div>}
+                {visibleError && <div className={styles.error}>{visibleError}</div>}
 
                 <form className={styles.form} onSubmit={handleSubmit}>
                     <div className={styles.field}>

@@ -1,3 +1,4 @@
+import { readJsonObject } from '@/lib/request-security';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOwnerUser } from '@/lib/server-auth';
 import {
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
 
         let body: Record<string, unknown> = {};
         try {
-            body = await request.json();
+            body = await readJsonObject(request);
         } catch {
             // body optional or empty
         }

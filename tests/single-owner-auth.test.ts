@@ -1,14 +1,17 @@
-import test, { describe, it, beforeEach, afterEach } from 'node:test';
+import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { NextRequest } from 'next/server';
+import { AUTHORIZED_FIREBASE_UID, mockFirebaseAuth, OWNER_COOKIE, OWNER_TOKEN } from './helpers/firebase-auth';
 import {
     requireOwnerUser,
     requireCronSecret,
-    requireOwnerOrCron,
-    AUTHORIZED_FIREBASE_UID
+    requireOwnerOrCron
 } from '../src/lib/server-auth';
 import { GET as accountDeleteGet, POST as accountDeletePost, DELETE as accountDeleteDelete } from '../src/app/api/account/delete/route';
 import { GET as userDeleteGet, POST as userDeletePost, DELETE as userDeleteDelete } from '../src/app/api/user/delete/route';
+import { adminDb } from '../src/lib/firebase-admin';
+import { POST as testConnection } from '../src/app/api/mods/test-connection/route';
+import { POST as provisionRepository } from '../src/app/api/mods/provision-repository/route';
 import { GitHubSyncJob } from '../src/lib/mods/types';
 import { parseLegacyReadme } from '../src/lib/github/readme-parser';
 
@@ -18,10 +21,11 @@ describe('Single-Owner Authorization & Security Auditing Tests', () => {
     beforeEach(() => {
         process.env.ADMIN_FIREBASE_UID = AUTHORIZED_FIREBASE_UID;
         process.env.CRON_SECRET = 'super-secret-cron-token-123';
-        (process.env as Record<string, string | undefined>).NODE_ENV = 'test';
+        mockFirebaseAuth();
     });
 
     afterEach(() => {
+        mock.restoreAll();
         process.env = { ...originalEnv };
     });
 
@@ -29,7 +33,7 @@ describe('Single-Owner Authorization & Security Auditing Tests', () => {
         it('should allow access when request provides valid owner Bearer token', async () => {
             const req = new NextRequest('http://localhost:3000/api/mods', {
                 headers: {
-                    authorization: `Bearer ${AUTHORIZED_FIREBASE_UID}`
+                    authorization: `Bearer ${OWNER_TOKEN}`
                 }
             });
 
@@ -43,7 +47,7 @@ describe('Single-Owner Authorization & Security Auditing Tests', () => {
         it('should allow access when request provides valid owner session cookie', async () => {
             const req = new NextRequest('http://localhost:3000/api/mods', {
                 headers: {
-                    cookie: `__session=${AUTHORIZED_FIREBASE_UID}`
+                    cookie: `__session=${OWNER_COOKIE}`
                 }
             });
 
@@ -52,6 +56,28 @@ describe('Single-Owner Authorization & Security Auditing Tests', () => {
             if (result.ok) {
                 assert.strictEqual(result.user.userId, AUTHORIZED_FIREBASE_UID);
             }
+        });
+
+        it('requires an ID token for management writes even with a valid owner cookie', async () => {
+            const request = new NextRequest('http://localhost:3000/api/mods', {
+                method: 'POST',
+                headers: { cookie: `__session=${OWNER_COOKIE}` }
+            });
+            const result = await requireOwnerUser(request);
+            assert.equal(result.ok, false);
+            if (!result.ok) assert.equal(result.response.status, 401);
+        });
+
+        it('rejects a revoked Bearer token even when an owner cookie is present', async () => {
+            const request = new NextRequest('http://localhost:3000/api/mods', {
+                headers: {
+                    authorization: 'Bearer revoked-id-token',
+                    cookie: `__session=${OWNER_COOKIE}`
+                }
+            });
+            const result = await requireOwnerUser(request);
+            assert.equal(result.ok, false);
+            if (!result.ok) assert.equal(result.response.status, 401);
         });
 
         it('should return 403 Forbidden when valid Firebase token belongs to another user', async () => {
@@ -118,7 +144,7 @@ describe('Single-Owner Authorization & Security Auditing Tests', () => {
 
             const req = new NextRequest('http://localhost:3000/api/mods', {
                 headers: {
-                    authorization: `Bearer ${AUTHORIZED_FIREBASE_UID}`
+                    authorization: `Bearer ${OWNER_TOKEN}`
                 }
             });
 
@@ -205,7 +231,7 @@ describe('Single-Owner Authorization & Security Auditing Tests', () => {
             // Caller 2: Authorized Owner
             const ownerReq = new NextRequest('http://localhost:3000/api/jobs/process', {
                 headers: {
-                    authorization: `Bearer ${AUTHORIZED_FIREBASE_UID}`
+                    authorization: `Bearer ${OWNER_TOKEN}`
                 }
             });
             const ownerRes = await requireOwnerOrCron(ownerReq);
@@ -251,6 +277,44 @@ describe('Single-Owner Authorization & Security Auditing Tests', () => {
             const deleteRes = await userDeleteDelete();
             assert.strictEqual(deleteRes.status, 405);
         });
+    });
+
+    it('keeps provider failure details out of API responses, audit records and logs', async () => {
+        const secretFixture = 'synthetic-provider-detail';
+        process.env.GITHUB_TOKEN = 'test-only-github-token';
+        const response = new Response('{}');
+        mock.method(response, 'json', async () => {
+            throw new Error(secretFixture);
+        });
+        mock.method(globalThis, 'fetch', async () => response);
+        const auditRecords: unknown[] = [];
+        mock.method(adminDb, 'collection', (name: string) => name === 'audit_logs'
+            ? { add: async (entry: unknown) => { auditRecords.push(entry); } }
+            : { where: () => ({ get: async () => ({ docs: [] }) }) });
+        const errors = mock.method(console, 'error', () => {});
+        const warnings = mock.method(console, 'warn', () => {});
+        const options = {
+            method: 'POST',
+            headers: { authorization: `Bearer ${OWNER_TOKEN}`, 'content-type': 'application/json' }
+        };
+
+        const connection = await testConnection(new NextRequest('http://localhost:3000/api/mods/test-connection', {
+            ...options, body: JSON.stringify({ modKey: 'fixture-mod' })
+        }));
+        const repository = await provisionRepository(new NextRequest('http://localhost:3000/api/mods/provision-repository', {
+            ...options, body: JSON.stringify({ modId: 'fixture-mod' })
+        }));
+        const connectionBody = await connection.json();
+        const repositoryBody = await repository.json();
+        assert.equal(connectionBody.data.errorCode, 'GITHUB_UNAVAILABLE');
+        assert.equal(repositoryBody.code, 'REPOSITORY_PROVISION_FAILED');
+        assert.match(connectionBody.data.requestId, /^[0-9a-f-]{36}$/);
+        assert.match(repositoryBody.requestId, /^[0-9a-f-]{36}$/);
+        assert.deepEqual(auditRecords.map(entry => (entry as { eventType: string }).eventType), [
+            'REPOSITORY_PROVISION_ATTEMPT', 'REPOSITORY_PROVISION_FAILED'
+        ]);
+        const emitted = [connectionBody, repositoryBody, auditRecords, errors.mock.calls, warnings.mock.calls];
+        assert.equal(JSON.stringify(emitted).includes(secretFixture), false);
     });
 
     describe('4. Outbox Worker & Transaction Guarantees', () => {

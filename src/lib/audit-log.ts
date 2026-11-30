@@ -59,8 +59,7 @@ export async function logAudit(entry: AuditLogEntry): Promise<void> {
             ...entry,
             timestamp: entry.timestamp || Date.now()
         });
-    } catch (err) {
-        // Safe failover: do not fail application operation if audit write fails
-        console.warn('[audit-log] Failed to write audit log entry:', err instanceof Error ? err.message : 'Unknown error');
+    } catch {
+        console.warn('[audit-log]', { code: 'AUDIT_WRITE_FAILED', eventType: entry.eventType });
     }
 }

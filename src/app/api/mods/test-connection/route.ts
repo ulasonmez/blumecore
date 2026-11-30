@@ -1,7 +1,18 @@
+import { randomUUID } from 'node:crypto';
+import { readJsonObject } from '@/lib/request-security';
 import { NextRequest, NextResponse } from 'next/server';
-import { testRepositoryConnection } from '@/lib/github/client';
+import { testRepositoryConnection, type ConnectionResultCode } from '@/lib/github/client';
 import { parseLegacyReadme } from '@/lib/github/readme-parser';
 import { requireOwnerUser } from '@/lib/server-auth';
+
+const connectionErrors: Record<ConnectionResultCode, string> = {
+    REPOSITORY_FOUND: 'README dosyası boş.',
+    REPOSITORY_NOT_FOUND: 'GitHub deposu bulunamadı.',
+    README_NOT_FOUND: 'GitHub deposunda README dosyası bulunamadı.',
+    TOKEN_PERMISSION_DENIED: 'GitHub erişimi reddedildi. Depo izinlerini kontrol edin.',
+    RATE_LIMITED: 'GitHub istek sınırı aşıldı. Daha sonra tekrar deneyin.',
+    GITHUB_UNAVAILABLE: 'GitHub bağlantısı doğrulanamadı.'
+};
 
 export async function POST(request: NextRequest) {
     try {
@@ -10,9 +21,14 @@ export async function POST(request: NextRequest) {
             return auth.response;
         }
 
-        const body = await request.json();
-        const rawKey = body.modKey || body.githubRepository || '';
-        const repo = rawKey.trim();
+        let body: Record<string, unknown>;
+        try {
+            body = await readJsonObject(request);
+        } catch {
+            return NextResponse.json({ error: 'Geçersiz JSON istek gövdesi.' }, { status: 400 });
+        }
+        const rawKey = body.modKey || body.githubRepository;
+        const repo = typeof rawKey === 'string' ? rawKey.trim() : '';
 
         const owner = process.env.GITHUB_ALLOWED_OWNER || 'blumeplugins';
         const targetBranch = 'main';
@@ -30,6 +46,9 @@ export async function POST(request: NextRequest) {
         });
 
         if (!connTest.success || !connTest.fileContent) {
+            const requestId = randomUUID();
+            const code = connTest.resultCode;
+            console.warn('[mods/test-connection]', { requestId, code });
             return NextResponse.json({
                 data: {
                     success: false,
@@ -40,8 +59,9 @@ export async function POST(request: NextRequest) {
                     defaultBranch: connTest.defaultBranch || targetBranch,
                     writePermissionNote: connTest.writePermissionNote,
                     requiredPermissionsNote: connTest.requiredPermissionsNote,
-                    error: connTest.error || 'README dosyasına ulaşılamadı.',
-                    errorCode: connTest.errorCode
+                    error: connectionErrors[code],
+                    errorCode: code,
+                    requestId
                 }
             });
         }
@@ -66,8 +86,10 @@ export async function POST(request: NextRequest) {
                 managedUuidCount: parsed.allManagedUuids.length
             }
         });
-    } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : 'Bağlantı testi hatası.';
-        return NextResponse.json({ error: message }, { status: 400 });
+    } catch {
+        const requestId = randomUUID();
+        const code = 'GITHUB_CONNECTION_FAILED';
+        console.error('[mods/test-connection]', { requestId, code });
+        return NextResponse.json({ error: 'GitHub bağlantısı doğrulanamadı.', code, requestId }, { status: 502 });
     }
 }

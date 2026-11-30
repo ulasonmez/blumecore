@@ -1,3 +1,4 @@
+import { readJsonObject } from '@/lib/request-security';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { requireOwnerUser } from '@/lib/server-auth';
@@ -27,7 +28,7 @@ export async function POST(
 
         let body: Record<string, unknown> = {};
         try {
-            body = await request.json();
+            body = await readJsonObject(request);
         } catch {
             // body is optional, defaults to preview: true
         }

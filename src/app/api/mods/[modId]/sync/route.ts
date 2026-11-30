@@ -1,3 +1,4 @@
+import { readJsonObject } from '@/lib/request-security';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { createOrCoalesceSyncJob, processSyncJob } from '@/lib/mods/mod-service';
@@ -24,10 +25,19 @@ export async function POST(
             return NextResponse.json({ error: 'Bu mod üzerinde senkronizasyon yetkiniz yok.' }, { status: 403 });
         }
 
-        const body = await request.json().catch(() => ({}));
-        const triggerType = body.triggerType || 'MANUAL_SYNC';
+        let body: Record<string, unknown> = {};
+        if (request.body) {
+            try {
+                body = await readJsonObject(request);
+            } catch {
+                return NextResponse.json({ error: 'Geçersiz istek gövdesi.' }, { status: 400 });
+            }
+        }
+        if (body.triggerType !== undefined && body.triggerType !== 'MANUAL_SYNC') {
+            return NextResponse.json({ error: 'Geçersiz senkronizasyon türü.' }, { status: 400 });
+        }
 
-        const job = await createOrCoalesceSyncJob(modId, userId, triggerType);
+        const job = await createOrCoalesceSyncJob(modId, userId, 'MANUAL_SYNC');
         const execResult = await processSyncJob(job.id);
 
         if (!execResult.success) {

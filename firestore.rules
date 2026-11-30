@@ -1,13 +1,33 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isBlumeCoreOwner() {
-      return request.auth != null
-        && request.auth.uid == "Vkp7vtLHSuPZyXU8ohOZqvRoeE22";
+    function hasActiveOwnerSession() {
+      let cutoff = /databases/$(database)/documents/auth_revocations/$(request.auth.uid);
+      return request.auth.uid == "Vkp7vtLHSuPZyXU8ohOZqvRoeE22"
+        && (!exists(cutoff) || request.auth.token.auth_time > get(cutoff).data.revokeTime);
     }
 
-    match /{document=**} {
-      allow read, write: if isBlumeCoreOwner();
+    function isBlumeCoreOwner() {
+      return request.auth != null && hasActiveOwnerSession();
+    }
+
+    match /{catalog}/{id} {
+      allow read, write: if catalog in [
+        'groups', 'followups', 'statuses', 'pendingPayments', 'team', 'records'
+      ] && isBlumeCoreOwner();
+
+      allow read, create, update: if catalog in [
+        'youtubers', 'youtube_videos', 'assignments'
+      ] && isBlumeCoreOwner();
+
+      allow read: if catalog in [
+        'mod_projects', 'video_mod_projects', 'youtuber_mod_access',
+        'minecraft_players', 'youtuber_minecraft_players'
+      ] && isBlumeCoreOwner();
+    }
+
+    match /user_settings/{uid} {
+      allow get, create, update: if isBlumeCoreOwner() && request.auth.uid == uid;
     }
   }
 }

@@ -1,15 +1,14 @@
-import test, { describe, it, beforeEach, afterEach } from 'node:test';
+import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { NextRequest } from 'next/server';
-import {
-    verifySessionCookieOwner,
-    AUTHORIZED_FIREBASE_UID
-} from '../src/lib/server-auth';
+import { AUTHORIZED_FIREBASE_UID, mockFirebaseAuth, OWNER_COOKIE, OWNER_TOKEN } from './helpers/firebase-auth';
+import { verifySessionCookieOwner } from '../src/lib/server-auth';
 import {
     GET as sessionGet,
     POST as sessionPost,
     DELETE as sessionDelete
 } from '../src/app/api/auth/session/route';
+import { adminAuth } from '../src/lib/firebase-admin';
 import { isSessionEndpoint } from '../src/lib/api-client';
 
 describe('Server-Side Protected Layout & Session Verification Tests', () => {
@@ -17,16 +16,17 @@ describe('Server-Side Protected Layout & Session Verification Tests', () => {
 
     beforeEach(() => {
         process.env.ADMIN_FIREBASE_UID = AUTHORIZED_FIREBASE_UID;
-        (process.env as Record<string, string | undefined>).NODE_ENV = 'test';
+        mockFirebaseAuth();
     });
 
     afterEach(() => {
+        mock.restoreAll();
         process.env = { ...originalEnv };
     });
 
     describe('1. verifySessionCookieOwner (Server-Side Layout Guard - Rule 1 & 7)', () => {
         it('should ALLOW access when valid owner session cookie is present', async () => {
-            const result = await verifySessionCookieOwner(AUTHORIZED_FIREBASE_UID);
+            const result = await verifySessionCookieOwner(OWNER_COOKIE);
             assert.strictEqual(result.ok, true);
             if (result.ok) {
                 assert.strictEqual(result.uid, AUTHORIZED_FIREBASE_UID);
@@ -74,7 +74,7 @@ describe('Server-Side Protected Layout & Session Verification Tests', () => {
         it('should fail closed with reason: missing_admin_env when ADMIN_FIREBASE_UID is unset', async () => {
             delete process.env.ADMIN_FIREBASE_UID;
 
-            const result = await verifySessionCookieOwner(AUTHORIZED_FIREBASE_UID);
+            const result = await verifySessionCookieOwner(OWNER_COOKIE);
             assert.strictEqual(result.ok, false);
             if (!result.ok) {
                 assert.strictEqual(result.reason, 'missing_admin_env');
@@ -87,7 +87,7 @@ describe('Server-Side Protected Layout & Session Verification Tests', () => {
             const req = new NextRequest('http://localhost:3000/api/auth/session', {
                 method: 'GET',
                 headers: {
-                    cookie: `__session=${AUTHORIZED_FIREBASE_UID}`
+                    cookie: `__session=${OWNER_COOKIE}`
                 }
             });
 
@@ -156,7 +156,7 @@ describe('Server-Side Protected Layout & Session Verification Tests', () => {
                     origin: 'http://localhost:3000',
                     'content-type': 'application/json'
                 },
-                body: JSON.stringify({ idToken: AUTHORIZED_FIREBASE_UID })
+                body: JSON.stringify({ idToken: OWNER_TOKEN })
             });
 
             const res = await sessionPost(req);
@@ -176,7 +176,6 @@ describe('Server-Side Protected Layout & Session Verification Tests', () => {
 
         it('should set Secure cookie attribute in production environment', async () => {
             (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
-            process.env.MOCK_AUTH = 'true';
 
             const req = new NextRequest('http://localhost:3000/api/auth/session', {
                 method: 'POST',
@@ -185,7 +184,7 @@ describe('Server-Side Protected Layout & Session Verification Tests', () => {
                     origin: 'http://localhost:3000',
                     'content-type': 'application/json'
                 },
-                body: JSON.stringify({ idToken: AUTHORIZED_FIREBASE_UID })
+                body: JSON.stringify({ idToken: OWNER_TOKEN })
             });
 
             const res = await sessionPost(req);
@@ -202,7 +201,7 @@ describe('Server-Side Protected Layout & Session Verification Tests', () => {
                     origin: 'https://malicious-attacker-site.com',
                     'content-type': 'application/json'
                 },
-                body: JSON.stringify({ idToken: AUTHORIZED_FIREBASE_UID })
+                body: JSON.stringify({ idToken: OWNER_TOKEN })
             });
 
             const res = await sessionPost(req);
@@ -210,6 +209,62 @@ describe('Server-Side Protected Layout & Session Verification Tests', () => {
             const data = await res.json();
             assert.strictEqual(data.success, false);
             assert.match(data.error, /CSRF koruma hatası/);
+        });
+
+        it('requires a full trusted origin on session creation and termination', async () => {
+            for (const origin of [undefined, 'https://localhost:3000', 'http://localhost:3001']) {
+                const headers = new Headers({ 'content-type': 'application/json', 'x-forwarded-host': 'localhost:3000' });
+                if (origin) headers.set('origin', origin);
+                const url = 'http://localhost:3000/api/auth/session';
+                const login = await sessionPost(new NextRequest(url, {
+                    method: 'POST', headers, body: JSON.stringify({ idToken: OWNER_TOKEN })
+                }));
+                const logout = await sessionDelete(new NextRequest(url, { method: 'DELETE', headers }));
+                for (const response of [login, logout]) {
+                    assert.equal(response.status, 403);
+                    assert.equal(response.headers.get('set-cookie'), null);
+                    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+                }
+            }
+        });
+
+        it('rejects stale authentication, revoked ID tokens and non-JSON request bodies', async () => {
+            for (const [idToken, type, status] of [
+                ['old-sign-in', 'application/json', 401],
+                ['revoked-id-token', 'application/json', 401],
+                [OWNER_TOKEN, 'text/plain', 400],
+            ] as const) {
+                const response = await sessionPost(new NextRequest('http://localhost:3000/api/auth/session', {
+                    method: 'POST',
+                    headers: { origin: 'http://localhost:3000', 'content-type': type },
+                    body: JSON.stringify({ idToken })
+                }));
+                assert.equal(response.status, status);
+                assert.equal(response.headers.get('set-cookie'), null);
+            }
+            assert.deepEqual(await verifySessionCookieOwner('old-session-cookie'), {
+                ok: false, reason: 'revoked_or_invalid'
+            });
+        });
+
+        it('returns a reference without issuing a cookie or exposing upstream failure details', async () => {
+            const secretFixture = 'synthetic-provider-secret';
+            mock.method(adminAuth, 'createSessionCookie', async () => {
+                throw new Error(secretFixture);
+            });
+            const logger = mock.method(console, 'error', () => {});
+            const response = await sessionPost(new NextRequest('http://localhost:3000/api/auth/session', {
+                method: 'POST',
+                headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' },
+                body: JSON.stringify({ idToken: OWNER_TOKEN })
+            }));
+            assert.equal(response.status, 500);
+            assert.equal(response.headers.get('set-cookie'), null);
+            assert.equal(response.headers.get('cache-control'), 'private, no-store');
+            const body = await response.json();
+            assert.equal(body.code, 'SESSION_CREATION_FAILED');
+            assert.match(body.requestId, /^[0-9a-f-]{36}$/);
+            assert.equal(JSON.stringify([body, logger.mock.calls.map(call => call.arguments)]).includes(secretFixture), false);
         });
 
         it('should REJECT session creation with 403 when UID is unauthorized', async () => {
@@ -240,7 +295,7 @@ describe('Server-Side Protected Layout & Session Verification Tests', () => {
                     origin: 'http://localhost:3000',
                     'content-type': 'application/json'
                 },
-                body: JSON.stringify({ idToken: AUTHORIZED_FIREBASE_UID })
+                body: JSON.stringify({ idToken: OWNER_TOKEN })
             });
 
             const res = await sessionPost(req);
@@ -253,7 +308,9 @@ describe('Server-Side Protected Layout & Session Verification Tests', () => {
 
     describe('4. DELETE /api/auth/session (Session Termination & Cookie Cleanup)', () => {
         it('should clear __session cookie with maxAge: 0 and path: "/"', async () => {
-            const res = await sessionDelete();
+            const res = await sessionDelete(new NextRequest('http://localhost:3000/api/auth/session', {
+                method: 'DELETE', headers: { origin: 'http://localhost:3000' }
+            }));
             assert.strictEqual(res.status, 200);
 
             const data = await res.json();

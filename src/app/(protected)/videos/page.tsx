@@ -1,5 +1,6 @@
 'use client';
 
+import { normalizeCustomerVideoUrl } from '@/lib/customer-video-url';
 import { useState, useEffect } from 'react';
 import { Search, Plus, AlertCircle, Link as LinkIcon, ExternalLink, RefreshCw, CheckCircle2, Globe, Trash2, Loader2 } from 'lucide-react';
 import styles from './Videos.module.css';
@@ -241,12 +242,6 @@ export default function VideosPage() {
         };
     }, [user, mods.length]);
 
-    // Helpers
-    const extractYoutubeUrl = (url: string) => {
-        if (!url.includes('youtube.com') && !url.includes('youtu.be')) return null;
-        return url;
-    };
-
     const fetchYoutubeTitle = async (url: string) => {
         try {
             const response = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`);
@@ -274,12 +269,9 @@ export default function VideosPage() {
             const urlRegex = /(https?:\/\/[^\s]+)/g;
             const matches = bulkInput.match(urlRegex) || [];
 
-            // Allow processing if multiple links are pasted even in single bar, just in case
-            let youtubeLinks = matches
-                .filter(url => url.includes('youtube.com') || url.includes('youtu.be'))
-                .map(url => url.replace(/,$/, '').replace(/"$/, '').replace(/<$/, '').trim());
-
-            youtubeLinks = [...new Set(youtubeLinks)]; // Unique URLs only
+            const youtubeLinks = [...new Set(matches
+                .map(url => normalizeCustomerVideoUrl(url.replace(/[,"<]+$/, '')))
+                .filter((url): url is string => Boolean(url)))];
 
             if (youtubeLinks.length === 0) {
                 setError('Geçerli bir YouTube linki bulunamadı.');
@@ -350,15 +342,18 @@ export default function VideosPage() {
     }, [videos, selectedVideo]);
 
     const handleUpdateVideo = async (videoId: string, newTitle: string, newUrl: string) => {
+        const url = normalizeCustomerVideoUrl(newUrl);
+        if (!url) throw new Error('Geçerli bir HTTPS YouTube video bağlantısı girin.');
+
         try {
             const currentVideo = videos.find(v => v.id === videoId);
             const updates: Partial<Video> = {
                 title: newTitle.trim(),
-                url: newUrl.trim(),
+                url,
             };
 
-            if (currentVideo && currentVideo.url !== newUrl.trim()) {
-                const info = await fetchYoutubeTitle(newUrl.trim());
+            if (currentVideo && currentVideo.url !== url) {
+                const info = await fetchYoutubeTitle(url);
                 if (info?.thumbnail_url) {
                     updates.thumbnailUrl = info.thumbnail_url;
                 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { normalizeCustomerVideoUrl } from '@/lib/customer-video-url';
 import { X, Gamepad2, Video, Edit2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
@@ -339,6 +340,7 @@ export default function CalendarModal({
 
                                 return validAssignments.map(assignment => {
                                     const videoInfo = videos.find(v => v.id === assignment.videoId);
+                                    const catalogVideoUrl = normalizeCustomerVideoUrl(videoInfo?.url);
                                     const paymentStatus = getVideoPaymentStatus(paymentMap, assignment.videoId);
                                     const isEditingNote = noteEdit?.assignmentId === assignment.id;
 
@@ -363,8 +365,8 @@ export default function CalendarModal({
                                             <div className={styles.videoPayment}>
                                                 <PaymentStatusBadge status={paymentStatus} />
                                             </div>
-                                            {videoInfo && (
-                                                <a href={videoInfo.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}>
+                                            {catalogVideoUrl && (
+                                                <a href={catalogVideoUrl} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}>
                                                     Orijinal videoyu izle ↗
                                                 </a>
                                             )}

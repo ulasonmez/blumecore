@@ -1,5 +1,6 @@
 'use client';
 
+import { normalizeCustomerVideoUrl } from '@/lib/customer-video-url';
 import { useState, useEffect } from 'react';
 import { X, Check, Trash2, Link as LinkIcon, Plus } from 'lucide-react';
 import modalStyles from '@/components/CalendarModal.module.css'; // Reuse base modal styles
@@ -64,6 +65,8 @@ export default function VideoModal({
         }
     };
 
+    const catalogVideoUrl = normalizeCustomerVideoUrl(video.url);
+
     return (
         <div className={modalStyles.overlay} onClick={onClose} style={{ zIndex: 100 }}>
             {/* We use a slightly wider modal for video details */}
@@ -81,12 +84,14 @@ export default function VideoModal({
                     </button>
                 </div>
 
-                <div className={styles.linkRow}>
-                    <LinkIcon size={14} color="var(--text-secondary)" />
-                    <a href={video.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '12px', color: 'var(--accent-blue)' }}>
-                        {video.url.length > 50 ? video.url.substring(0, 50) + '...' : video.url}
-                    </a>
-                </div>
+                {catalogVideoUrl && (
+                    <div className={styles.linkRow}>
+                        <LinkIcon size={14} color="var(--text-secondary)" />
+                        <a href={catalogVideoUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '12px', color: 'var(--accent-blue)' }}>
+                            {catalogVideoUrl.length > 50 ? catalogVideoUrl.substring(0, 50) + '...' : catalogVideoUrl}
+                        </a>
+                    </div>
+                )}
 
                 <div className={styles.addYoutuberForm}>
                     <select

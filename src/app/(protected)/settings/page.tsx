@@ -1,5 +1,6 @@
 'use client';
 
+import { authenticatedFetch } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { auth } from '@/lib/firebase';
 import { signOut } from 'firebase/auth';
@@ -15,6 +16,8 @@ export default function SettingsPage() {
     const { showIncome, loading: incomeSettingLoading, error: incomeSettingError } = useIncomeVisibility();
     const [savingIncomeSetting, setSavingIncomeSetting] = useState(false);
     const [saveError, setSaveError] = useState(false);
+    const [loggingOut, setLoggingOut] = useState(false);
+    const [logoutError, setLogoutError] = useState(false);
 
     const handleIncomeVisibilityChange = async () => {
         if (!user || incomeSettingLoading || incomeSettingError || savingIncomeSetting) return;
@@ -31,11 +34,24 @@ export default function SettingsPage() {
     };
 
     const handleLogout = async () => {
+        if (loggingOut) return;
+        setLoggingOut(true);
+        setLogoutError(false);
         try {
-            await fetch('/api/auth/session', { method: 'DELETE' });
+            const response = await authenticatedFetch('/api/auth/session', { method: 'DELETE' });
+            if (!response.ok && response.status !== 401) {
+                throw new Error('Session revocation failed');
+            }
+            if (response.status === 401) {
+                const localLogout = await fetch('/api/auth/session', { method: 'DELETE' });
+                if (!localLogout.ok) throw new Error('Local sign-out failed');
+            }
             await signOut(auth);
-        } catch (error) {
-            console.error('Error logging out:', error);
+            window.location.replace('/login');
+        } catch {
+            setLogoutError(true);
+        } finally {
+            setLoggingOut(false);
         }
     };
 
@@ -66,10 +82,11 @@ export default function SettingsPage() {
                     </div>
                 </div>
 
-                <button className={`btn-secondary ${styles.actionButton}`} onClick={handleLogout}>
+                <button className={`btn-secondary ${styles.actionButton}`} onClick={handleLogout} disabled={loggingOut}>
                     <LogOut size={16} style={{ marginRight: '8px', display: 'inline-block', verticalAlign: 'middle' }} />
-                    <span>Çıkış Yap</span>
+                    <span>{loggingOut ? 'Oturumlar kapatılıyor…' : 'Tüm cihazlardan çıkış yap'}</span>
                 </button>
+                {logoutError && <p role="alert" className={styles.settingError}>Oturumlar kapatılamadı. Lütfen tekrar deneyin.</p>}
             </div>
 
             <div className="card" style={{ marginBottom: '24px' }}>
