@@ -19,7 +19,7 @@ export interface DiscordExportCategory {
 }
 
 export function buildFollowUpDiscordCategories(
-    followUps: { youtuberId?: string; country?: string }[],
+    followUps: { youtuberId?: string; country?: string; status?: string }[],
     contacts: (DiscordContact & { groupId?: string })[],
     groups: { id: string; name: string }[],
 ): DiscordExportCategory[] {
@@ -30,6 +30,7 @@ export function buildFollowUpDiscordCategories(
     const unknownCountry = 'Ülke belirtilmedi';
 
     for (const followUp of followUps) {
+        if (followUp.status === 'Old Customer') continue;
         const contact = followUp.youtuberId ? contactsById.get(followUp.youtuberId) : undefined;
         if (!contact || seen.has(contact.id)) continue;
         seen.add(contact.id);

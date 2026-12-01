@@ -1,5 +1,10 @@
 # BlumeCore — Geliştirme kaydı
 
+## 2026-12-01 — Eski müşterileri Follow Ups export'undan çıkarma
+
+- **Değişiklik:** `src/lib/discord-contacts.ts`, `Old Customer` aşamasındaki takipleri Discord export gruplamasına almıyor. Aynı kişinin başka uygun takibi varsa o takip kullanılıyor; katalog export'u değişmedi. Proje haritası güncellendi.
+- **Doğrulama:** `tests/discord-contacts.test.ts` eski müşteri ve çoklu takip durumlarını kapsıyor. `node --import tsx --test tests/*.test.ts`: 233 geçti, 9 emülatör testi atlandı. Üretim derlemesi ve değişen kaynakta ESLint geçti. `npm test`, ortamın tsx IPC soketine izin vermemesi nedeniyle çalışmadı; doğrudan Node test çalıştırıcısı kullanıldı. Canlı Firestore/tarayıcı doğrulaması yapılmadı.
+
 Yeni sohbetlerde önce [AGENTS.md](../AGENTS.md) ve [proje haritasını](PROJECT_MAP.md), sonra bu dosyanın başındaki son kayıtları oku. En yeni kayıt en üstte olmalıdır. Bu günlük Git geçmişinin veya güncel mimari haritasının yerine geçmez.
 
 Her görev için kısa kayıt tut: ne/neden değişti, ilgili dosyalar, gerçekten yapılan doğrulama ve varsa kalan iş. Kod/konfigürasyon değiştiğinde haritayı kontrol et; etkilenen bilgiyi haritada da yerinde güncelle. Secret, kişisel veri veya tam araç çıktısı ekleme. Salt okunur soru/yanıtları kaydetme.

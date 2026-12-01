@@ -68,3 +68,20 @@ test('Country export falls back to the latest visible follow-up country and list
     ]);
     assert.deepEqual(buildFollowUpDiscordCategories([], [], []), []);
 });
+
+test('Follow-up export excludes old customers while retaining a separate active follow-up', () => {
+    const contacts = [
+        { id: '1', name: 'Former', discordId: 'former' },
+        { id: '2', name: 'Active', discordId: 'active' },
+    ];
+    const categories = buildFollowUpDiscordCategories([
+        { youtuberId: '1', country: 'Türkiye', status: 'Old Customer' },
+        { youtuberId: '2', country: 'Old country', status: 'Old Customer' },
+        { youtuberId: '2', country: 'Almanya', status: 'Waiting' },
+    ], contacts, []);
+    assert.deepEqual(categories.map(category => [category.name, category.contacts.map(contact => contact.id)]), [
+        ['Almanya', ['2']],
+    ]);
+    assert.equal(buildDiscordExport(categories.flatMap(category => category.contacts)), 'Active -> active');
+    assert.deepEqual(buildFollowUpDiscordCategories([{ youtuberId: '1', status: 'Old Customer' }], contacts, []), []);
+});
