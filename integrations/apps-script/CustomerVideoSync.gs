@@ -8,8 +8,8 @@
  *  1. BlumeCore'dan kontrol zamanı gelmiş atamaları alır. Kontrol sıklığını sunucu belirler:
  *     satıştan sonraki ilk 30 gün her gün, 30–90 gün haftada bir, 90–365 gün ayda bir;
  *     1 yıldan eski satışlar yalnızca hiç kontrol edilmediyse bir kez.
- *  2. Her YouTuber'ın kanalındaki, satış tarihinden sonra yüklenen videoları çeker
- *     (YouTuber başına tek kanal sorgusu; aynı kişiye satılan bütün videolar birlikte eşleştirilir).
+ *  2. Her YouTuber'ın kanal(lar)ındaki, satış tarihinden sonra yüklenen videoları çeker
+ *     (ana kanal + varsa 2. kanal; aynı kişiye satılan bütün videolar birlikte eşleştirilir).
  *  3. OpenAI ile hangi yüklemenin sattığımız videonun versiyonu olduğuna karar verir.
  *  4. Sonucu BlumeCore'a bildirir. Güven yüksekse link doğrudan yazılır, düşükse panelde öneri olur.
  *     Dolu linklerin üzerine sunucu asla yazmaz.
@@ -46,6 +46,7 @@ const CVS = {
   maxRuntimeMs: 5 * 60 * 1000,
   /** Kanal başına en fazla 4 × 50 yükleme okunur. */
   maxUploadPages: 4,
+  /** Kanal başına OpenAI'ye gönderilen en fazla aday (2 kanallı YouTuber'da toplam 2 katı). */
   maxCandidates: 60,
   /** Satış tarihinden kaç gün öncesine kadar yüklenen video aday sayılır (saat dilimi/erken paylaşım payı). */
   lookbackMarginDays: 2,
@@ -77,7 +78,7 @@ function cvsTestConnection() {
     ', takvim gereği beklemede: ' + data.notDueCount +
     ', linki boş toplam atama: ' + all.count +
     ', otomatik yazma eşiği: ' + data.autoThreshold);
-  const noChannel = cvsUnique_(all.items.filter(function (i) { return !i.youtuber.channelUrl; }).map(function (i) { return i.youtuber.name; }));
+  const noChannel = cvsUnique_(all.items.filter(function (i) { return !cvsChannelUrls_(i.youtuber).length; }).map(function (i) { return i.youtuber.name; }));
   if (noChannel.length) console.log('Kanal linki olmayan YouTuber\'lar (BlumeCore katalogdan ekleyin): ' + noChannel.join(', '));
 }
 
@@ -140,17 +141,21 @@ function cvsRun_(opts) {
 
 function cvsProcessGroup_(cfg, group, claimedIds, opts, stats) {
   const name = group.youtuber.name || group.youtuber.id;
-  const channelUrl = group.youtuber.channelUrl;
-  if (!channelUrl) {
+  const channelUrls = cvsChannelUrls_(group.youtuber);
+  if (!channelUrls.length) {
     // Kanal olmadan arama yapılamaz; işaretlenmez, kanal eklenince ilk çalışmada taranır.
     stats.noChannel.push(name);
     return;
   }
-  const uploadsId = cvsResolveUploadsPlaylist_(cfg, channelUrl);
-  if (!uploadsId) {
-    stats.unresolved.push(name + ' (' + channelUrl + ')');
-    return;
-  }
+  const uploadIds = [];
+  channelUrls.forEach(function (url) {
+    const uploadsId = cvsResolveUploadsPlaylist_(cfg, url);
+    if (!uploadsId) stats.unresolved.push(name + ' (' + url + ')');
+    else if (uploadIds.indexOf(uploadsId) === -1) uploadIds.push(uploadsId);
+  });
+  // Hiçbir kanal çözümlenemezse atamalar işaretlenmez; çözümlenen kanal varsa onunla devam edilir.
+  if (!uploadIds.length) return;
+  const channelUrl = channelUrls.join(' + ');
 
   const margin = CVS.lookbackMarginDays * CVS_DAY_MS;
   const now = Date.now();
@@ -164,9 +169,16 @@ function cvsProcessGroup_(cfg, group, claimedIds, opts, stats) {
     (i.rejectedVideoIds || []).forEach(function (id) { excluded[id] = true; });
   });
 
-  const candidates = cvsFetchUploads_(cfg, uploadsId, since)
-    .filter(function (v) { return !excluded[v.videoId]; })
-    .slice(0, CVS.maxCandidates);
+  // Her kanaldan ayrı sınırla aday alınır; böylece çok yükleme yapan ana kanal 2. kanalı dışarıda bırakmaz.
+  const seenVideos = {};
+  const candidates = [];
+  uploadIds.forEach(function (uploadsId) {
+    cvsFetchUploads_(cfg, uploadsId, since)
+      .filter(function (v) { return !excluded[v.videoId] && !seenVideos[v.videoId]; })
+      .slice(0, CVS.maxCandidates)
+      .forEach(function (v) { seenVideos[v.videoId] = true; candidates.push(v); });
+  });
+  candidates.sort(function (a, b) { return b.publishedAt - a.publishedAt; });
   const ids = group.items.map(function (i) { return i.assignmentId; });
 
   if (!candidates.length) {
@@ -361,6 +373,13 @@ function cvsRetryBlockedPrompt_(cfg, group, candidates) {
 
 /* ============================== YouTube ============================== */
 
+/** BlumeCore'un verdiği kanal listesi (ana kanal önce); eski sunucu yanıtında yalnızca channelUrl bulunur. */
+function cvsChannelUrls_(youtuber) {
+  const list = (youtuber && youtuber.channelUrls) || [];
+  if (list.length) return list.filter(function (u) { return typeof u === 'string' && u; });
+  return youtuber && youtuber.channelUrl ? [youtuber.channelUrl] : [];
+}
+
 function cvsResolveUploadsPlaylist_(cfg, channelUrl) {
   // 6 saatlik önbellek: Script Properties'te kalıcı kayıt birikmesin.
   const cache = CacheService.getScriptCache();
@@ -550,7 +569,7 @@ function cvsNotifyTelegram_(stats) {
     lines.push('✅ Linki otomatik yazılan: ' + auto.length);
     auto.slice(0, 15).forEach(function (m, i) { lines.push(line(m, i + 1)); });
     if (auto.length) lines.push('  Yanlış olanı aşağıdaki ❌ butonuyla kaldırabilirsin; o video bu satışa bir daha yazılmaz.');
-    lines.push('💡 BlumeCore panelinde onay bekleyen öneri: ' + sug.length);
+    lines.push('💡 BlumeCore panelinde onay bekleyen öneri: ' + sug.length + (sug.length ? ' (YouTubers › Onay Bekleyen Videolar)' : ''));
     sug.slice(0, 15).forEach(function (m) { lines.push(line(m)); });
     lines.push('Henüz yüklenmemiş / eşleşme yok: ' + stats.noMatch + (stats.deferred ? ' · süre nedeniyle yarına kalan: ' + stats.deferred : ''));
     if (stats.noChannel.length) lines.push('⚠️ Kanal linki eksik: ' + cvsUnique_(stats.noChannel).slice(0, 10).join(', '));

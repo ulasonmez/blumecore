@@ -4,10 +4,18 @@ import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { doc, onSnapshot, updateDoc, deleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { normalizeChannelUrl } from '@/lib/channel-url';
+import { normalizeChannelUrl, type ChannelUrlField } from '@/lib/channel-url';
 import styles from './ChannelLinkEditor.module.css';
 
-export default function ChannelLinkEditor({ youtuberId }: { youtuberId: string }) {
+interface ChannelLinkEditorProps {
+    youtuberId: string;
+    /** Yazılacak `youtubers` alanı: ana kanal `channelUrl`, ikinci kanal `secondChannelUrl`. */
+    field?: ChannelUrlField;
+    label?: string;
+    hint?: string;
+}
+
+export default function ChannelLinkEditor({ youtuberId, field = 'channelUrl', label = 'Kanal linki', hint }: ChannelLinkEditorProps) {
     const [savedValue, setSavedValue] = useState('');
     const [draft, setDraft] = useState<string | null>(null);
     const [ready, setReady] = useState(false);
@@ -18,15 +26,15 @@ export default function ChannelLinkEditor({ youtuberId }: { youtuberId: string }
     const value = draft ?? savedValue;
 
     useEffect(() => onSnapshot(doc(db, 'youtubers', youtuberId), snapshot => {
-        const url = snapshot.data()?.channelUrl;
+        const url = snapshot.data()?.[field];
         setSavedValue(typeof url === 'string' ? url : '');
         setReady(snapshot.exists());
         if (!snapshot.exists()) { setMessage('YouTuber kaydı bulunamadı.'); setIsError(true); }
     }, () => {
         setReady(false);
-        setMessage('Kanal linki yüklenemedi.');
+        setMessage(`${label} yüklenemedi.`);
         setIsError(true);
-    }), [youtuberId]);
+    }), [youtuberId, field, label]);
 
     async function save(event: React.FormEvent) {
         event.preventDefault();
@@ -42,11 +50,11 @@ export default function ChannelLinkEditor({ youtuberId }: { youtuberId: string }
         setIsError(false);
         try {
             await updateDoc(doc(db, 'youtubers', youtuberId), {
-                channelUrl: normalized || deleteField(),
+                [field]: normalized || deleteField(),
             });
             setSavedValue(normalized);
             setDraft(null);
-            setMessage(normalized ? 'Kanal linki kaydedildi.' : 'Kanal linki kaldırıldı.');
+            setMessage(normalized ? `${label} kaydedildi.` : `${label} kaldırıldı.`);
         } catch {
             setMessage('Kaydedilemedi. Lütfen tekrar deneyin.');
             setIsError(true);
@@ -60,9 +68,9 @@ export default function ChannelLinkEditor({ youtuberId }: { youtuberId: string }
     return (
         <div className={styles.wrapper}>
             <button type="button" className={styles.toggle} aria-expanded={open}
-                aria-controls={`channel-panel-${youtuberId}`} onClick={() => setOpen(prev => !prev)}>
+                aria-controls={`${field}-panel-${youtuberId}`} onClick={() => setOpen(prev => !prev)}>
                 <span className={styles.toggleText}>
-                    <span>Kanal linki</span>
+                    <span>{label}</span>
                     <span className={styles.status}>
                         {ready ? (savedValue || 'Henüz eklenmedi') : 'Yükleniyor…'}
                     </span>
@@ -70,16 +78,16 @@ export default function ChannelLinkEditor({ youtuberId }: { youtuberId: string }
                 {open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
             </button>
             {open && (
-                <form id={`channel-panel-${youtuberId}`} className={styles.panel} onSubmit={save}>
+                <form id={`${field}-panel-${youtuberId}`} className={styles.panel} onSubmit={save}>
                     <div className={styles.inputRow}>
-                        <input type="url" inputMode="url" aria-label="Kanal linki" placeholder="https://youtube.com/@kanaladi"
+                        <input type="url" inputMode="url" aria-label={label} placeholder="https://youtube.com/@kanaladi"
                             autoComplete="off" value={value} disabled={!ready || saving}
                             onChange={event => { setDraft(event.target.value); setMessage(''); setIsError(false); }} />
                         <button type="submit" className="btn-primary" disabled={!ready || saving || unchanged}>
                             {saving ? 'Kaydediliyor…' : 'Kaydet'}
                         </button>
                     </div>
-                    <p className={styles.hint}>Linki kaldırmak için alanı boş bırakıp kaydedin.</p>
+                    <p className={styles.hint}>{hint ? `${hint} ` : ''}Linki kaldırmak için alanı boş bırakıp kaydedin.</p>
                     <p className={`${styles.feedback} ${isError ? styles.error : ''}`} role="status">{message}</p>
                 </form>
             )}

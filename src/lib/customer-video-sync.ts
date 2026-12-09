@@ -1,4 +1,5 @@
 import { normalizeCustomerVideoUrl } from './customer-video-url';
+import { getYoutuberChannelUrls } from './channel-url';
 
 /**
  * Apps Script entegrasyonu için müşteri videosu eşleştirme kuralları.
@@ -341,7 +342,8 @@ export interface PendingCustomerVideoItem {
     assignedAt: number | null;
     lastCheckedAt: number | null;
     checkIntervalDays: number | null;
-    youtuber: { id: string; name: string; channelUrl: string | null };
+    /** `channelUrl` eski Apps Script sürümleri için korunur: `channelUrls` listesinin ilk elemanıdır. */
+    youtuber: { id: string; name: string; channelUrl: string | null; channelUrls: string[] };
     originalVideo: { id: string; title: string | null; url: string | null };
     pendingSuggestion: { url: string; videoId: string; title: string | null; confidence: number } | null;
     rejectedVideoIds: string[];
@@ -366,7 +368,7 @@ function toMillis(value: unknown): number | null {
 export function buildPendingItem(
     assignmentId: string,
     assignment: PendingSourceAssignment,
-    youtuber: { name?: unknown; channelUrl?: unknown } | null,
+    youtuber: { name?: unknown; channelUrl?: unknown; secondChannelUrl?: unknown } | null,
     video: { title?: unknown; url?: unknown } | null,
     now: number = Date.now()
 ): PendingCustomerVideoItem | null {
@@ -379,14 +381,14 @@ export function buildPendingItem(
     const suggestion = readSuggestion(assignment);
     const youtuberName = typeof youtuber?.name === 'string' ? youtuber.name
         : typeof assignment.name === 'string' ? assignment.name : '';
-    const channelUrl = typeof youtuber?.channelUrl === 'string' && youtuber.channelUrl.trim() ? youtuber.channelUrl.trim() : null;
+    const channelUrls = getYoutuberChannelUrls(youtuber);
 
     return {
         assignmentId,
         assignedAt,
         lastCheckedAt: schedule.lastCheckedAt,
         checkIntervalDays: schedule.intervalDays,
-        youtuber: { id: youtuberId, name: youtuberName, channelUrl },
+        youtuber: { id: youtuberId, name: youtuberName, channelUrl: channelUrls[0] ?? null, channelUrls },
         originalVideo: {
             id: videoId,
             title: typeof video?.title === 'string' ? video.title : null,
@@ -404,4 +406,87 @@ export function selectDueItems(items: PendingCustomerVideoItem[], now: number, i
     if (includeAll) return { items, notDue: 0 };
     const due = items.filter(item => getCheckSchedule(item.assignedAt, item.lastCheckedAt, now).due);
     return { items: due, notDue: items.length - due.length };
+}
+
+/**
+ * APPROVED: öneri onaylandı, bağlantı yazıldı.
+ * ALREADY_SET: atamada zaten bağlantı vardı; eskimiş öneri yalnızca temizlenir.
+ * STALE: öneri artık yok veya farklı bir videoya ait; hiçbir şey yazılmaz.
+ */
+export type CustomerVideoApproveOutcome = 'APPROVED' | 'ALREADY_SET' | 'STALE';
+
+export interface CustomerVideoApproveDecision {
+    outcome: CustomerVideoApproveOutcome;
+    set: Record<string, unknown> | null;
+    remove: string[];
+}
+
+/**
+ * Sahibin paneldeki "Onayla" kararı. Öneri `customerVideoUrl` olarak yazılır,
+ * kaynağı `approved` olur ve eşleşme bilgisi `customerVideoMatch` içinde korunur.
+ * Dolu bağlantının üzerine asla yazılmaz.
+ */
+export function decideSuggestionApproval(
+    state: CustomerVideoAssignmentState,
+    videoId: string,
+    now: number
+): CustomerVideoApproveDecision {
+    const suggestion = readSuggestion(state);
+    if (hasCustomerVideoUrl(state)) {
+        return { outcome: 'ALREADY_SET', set: null, remove: suggestion ? ['customerVideoSuggestion'] : [] };
+    }
+    if (!suggestion || suggestion.videoId !== videoId || extractYoutubeVideoId(suggestion.url) !== videoId) {
+        return { outcome: 'STALE', set: null, remove: [] };
+    }
+    const match: CustomerVideoMatch = {
+        videoId,
+        title: suggestion.title,
+        confidence: suggestion.confidence,
+        reason: suggestion.reason,
+        matchedAt: now
+    };
+    return {
+        outcome: 'APPROVED',
+        set: { customerVideoUrl: canonicalYoutubeUrl(videoId), customerVideoSource: 'approved', customerVideoMatch: match },
+        remove: ['customerVideoSuggestion']
+    };
+}
+
+export interface CustomerVideoSuggestionListItem {
+    assignmentId: string;
+    youtuberId: string;
+    youtuberName: string;
+    originalVideoTitle: string;
+    assignedAt: number | null;
+    suggestion: CustomerVideoSuggestion;
+}
+
+/**
+ * Paneldeki "Onay bekleyen videolar" listesi: bağlantısı boş ve geçerli önerisi olan atamalar,
+ * en yeni öneri önce.
+ */
+export function listPendingSuggestions(
+    assignments: Array<CustomerVideoAssignmentState & { id: string; youtuberId?: unknown; videoId?: unknown; name?: unknown; createdAt?: unknown }>,
+    youtubers: Array<{ id: string; name?: unknown }>,
+    videos: Array<{ id: string; title?: unknown }>
+): CustomerVideoSuggestionListItem[] {
+    const youtuberNames = new Map(youtubers.map(y => [y.id, typeof y.name === 'string' ? y.name : '']));
+    const videoTitles = new Map(videos.map(v => [v.id, typeof v.title === 'string' ? v.title : '']));
+    const items: CustomerVideoSuggestionListItem[] = [];
+    for (const assignment of assignments) {
+        if (hasCustomerVideoUrl(assignment)) continue;
+        const suggestion = readSuggestion(assignment);
+        if (!suggestion) continue;
+        const youtuberId = typeof assignment.youtuberId === 'string' ? assignment.youtuberId : '';
+        const videoId = typeof assignment.videoId === 'string' ? assignment.videoId : '';
+        items.push({
+            assignmentId: assignment.id,
+            youtuberId,
+            youtuberName: youtuberNames.get(youtuberId) || (typeof assignment.name === 'string' ? assignment.name : '') || 'Bilinmeyen YouTuber',
+            originalVideoTitle: videoTitles.get(videoId) || 'Silinmiş video',
+            assignedAt: toMillis(assignment.createdAt),
+            suggestion
+        });
+    }
+    return items.sort((a, b) => b.suggestion.suggestedAt - a.suggestion.suggestedAt);
 }

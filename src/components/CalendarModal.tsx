@@ -28,6 +28,7 @@ interface CalendarModalProps {
     youtuberId: string;
     title: string;
     channelUrl?: string;
+    secondChannelUrl?: string;
 }
 
 interface RecordData {
@@ -53,6 +54,7 @@ interface AssignmentData {
     createdAt?: number;
     source?: string;
     customerVideoUrl?: string;
+    customerVideoSuggestion?: unknown;
     brokerId?: string;
 }
 
@@ -68,6 +70,7 @@ export default function CalendarModal({
     youtuberId,
     title,
     channelUrl,
+    secondChannelUrl,
 }: CalendarModalProps) {
     const { user } = useAuth();
     const [records, setRecords] = useState<RecordData[]>([]);
@@ -179,16 +182,24 @@ export default function CalendarModal({
                 <div className={styles.header}>
                     <div className={styles.headerDetails}>
                         <YoutuberNameEditor key={youtuberId} youtuberId={youtuberId} name={title} />
-                        {channelUrl && (
-                            <a
-                                href={channelUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={{ fontSize: '12px', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}
-                                onClick={(e) => e.stopPropagation()}
-                            >
-                                <span style={{ textDecoration: 'underline' }}>Kanalı Ziyaret Et</span>
-                            </a>
+                        {(channelUrl || secondChannelUrl) && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', marginTop: '4px' }}>
+                                {[
+                                    { url: channelUrl, label: secondChannelUrl ? '1. Kanalı Ziyaret Et' : 'Kanalı Ziyaret Et' },
+                                    { url: secondChannelUrl, label: '2. Kanalı Ziyaret Et' },
+                                ].filter(link => link.url).map(link => (
+                                    <a
+                                        key={link.label}
+                                        href={link.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        style={{ fontSize: '12px', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', gap: '4px' }}
+                                        onClick={(e) => e.stopPropagation()}
+                                    >
+                                        <span style={{ textDecoration: 'underline' }}>{link.label}</span>
+                                    </a>
+                                ))}
+                            </div>
                         )}
                     </div>
                     <button type="button" aria-label="Kapat" className={styles.closeBtn} onClick={onClose} style={{ alignSelf: 'flex-start' }}>
@@ -197,6 +208,9 @@ export default function CalendarModal({
                 </div>
 
                 <ChannelLinkEditor key={`channel-${youtuberId}`} youtuberId={youtuberId} />
+                <ChannelLinkEditor key={`second-channel-${youtuberId}`} youtuberId={youtuberId}
+                    field="secondChannelUrl" label="2. kanal linki"
+                    hint="Müşteri videosu araması bu kanalda da yapılır." />
 
                 <DiscordContactEditor key={youtuberId} youtuberId={youtuberId} />
 
@@ -392,7 +406,7 @@ export default function CalendarModal({
                                                     Not: {assignment.note}
                                                 </div>
                                             )}
-                                            <div className={styles.customerVideo}><CustomerVideoLink assignmentId={assignment.id} url={assignment.customerVideoUrl} /></div>
+                                            <div className={styles.customerVideo}><CustomerVideoLink assignmentId={assignment.id} url={assignment.customerVideoUrl} suggestion={assignment.customerVideoSuggestion} /></div>
                                         </div>
                                     );
                                 });

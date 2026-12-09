@@ -1,12 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Trash2, Calendar as CalendarIcon, Link as LinkIcon, Search, X, Clock } from 'lucide-react';
+import { Trash2, Calendar as CalendarIcon, Link as LinkIcon, Search, X, Clock, Sparkles } from 'lucide-react';
 import styles from './Catalog.module.css';
 import CalendarModal from '@/components/CalendarModal';
 import GroupModal from '@/components/GroupModal';
 import DiscordExport from '@/components/DiscordExport';
 import UnpaidVideosModal from '@/components/UnpaidVideosModal';
+import CustomerVideoSuggestionsModal from '@/components/CustomerVideoSuggestionsModal';
+import { hasCustomerVideoUrl, readSuggestion } from '@/lib/customer-video-sync';
 import { db } from '@/lib/firebase';
 import { collection, query, where, addDoc, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
@@ -24,6 +26,7 @@ interface Youtuber {
     name: string;
     groupId: string;
     channelUrl?: string;
+    secondChannelUrl?: string;
     discordId?: string;
 }
 
@@ -39,10 +42,25 @@ export default function CatalogPage() {
     const [newDiscordId, setNewDiscordId] = useState('');
 
     // Modal state
-    const [selectedItem, setSelectedItem] = useState<{ id: string, name: string, channelUrl?: string } | null>(null);
+    const [selectedItem, setSelectedItem] = useState<{ id: string, name: string, channelUrl?: string, secondChannelUrl?: string } | null>(null);
 
     const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
     const [isUnpaidOpen, setIsUnpaidOpen] = useState(false);
+    const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
+    const [suggestionCount, setSuggestionCount] = useState(0);
+
+    // Telegram özetindeki "onay bekleyen öneri" sayısının paneldeki karşılığı.
+    useEffect(() => {
+        if (!user) return;
+        return onSnapshot(
+            query(collection(db, 'assignments'), where('userId', '==', user.uid)),
+            snapshot => setSuggestionCount(snapshot.docs.filter(d => {
+                const data = d.data();
+                return !hasCustomerVideoUrl(data) && readSuggestion(data) !== null;
+            }).length),
+            error => console.error('Error counting customer video suggestions:', error),
+        );
+    }, [user]);
     // Modal başlığı ve kanal linki katalog dinleyicisinden güncellenir.
     const liveSelectedItem = selectedItem ? items.find(item => item.id === selectedItem.id) : undefined;
 
@@ -108,7 +126,7 @@ export default function CatalogPage() {
         }
     };
 
-    const handleItemClick = (item: { id: string, name: string, channelUrl?: string }) => {
+    const handleItemClick = (item: { id: string, name: string, channelUrl?: string, secondChannelUrl?: string }) => {
         setSelectedItem(item);
     };
 
@@ -138,6 +156,9 @@ export default function CatalogPage() {
                     <DiscordExport contacts={filteredItems} />
                     <button type="button" className={styles.unpaidBtn} onClick={() => setIsUnpaidOpen(true)}>
                         <Clock size={14} /> Beklenen Ödemeler
+                    </button>
+                    <button type="button" className={styles.unpaidBtn} onClick={() => setIsSuggestionsOpen(true)}>
+                        <Sparkles size={14} /> Onay Bekleyen Videolar{suggestionCount > 0 ? ` (${suggestionCount})` : ''}
                     </button>
                     <button className={styles.manageGroupsBtn} onClick={() => setIsGroupModalOpen(true)}>Grupları Yönet</button>
                 </div>
@@ -269,6 +290,7 @@ export default function CatalogPage() {
                     youtuberId={selectedItem.id}
                     title={liveSelectedItem?.name ?? selectedItem.name}
                     channelUrl={liveSelectedItem ? liveSelectedItem.channelUrl : selectedItem.channelUrl}
+                    secondChannelUrl={liveSelectedItem ? liveSelectedItem.secondChannelUrl : selectedItem.secondChannelUrl}
                 />
             )}
 
@@ -281,6 +303,17 @@ export default function CatalogPage() {
                     const target = items.find(item => item.id === youtuberId);
                     if (!target) return;
                     setIsUnpaidOpen(false);
+                    setSelectedItem(target);
+                }}
+            />}
+
+            {isSuggestionsOpen && <CustomerVideoSuggestionsModal
+                onClose={() => setIsSuggestionsOpen(false)}
+                youtubers={items}
+                onOpenYoutuber={(youtuberId) => {
+                    const target = items.find(item => item.id === youtuberId);
+                    if (!target) return;
+                    setIsSuggestionsOpen(false);
                     setSelectedItem(target);
                 }}
             />}

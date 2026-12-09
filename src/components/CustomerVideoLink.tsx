@@ -4,10 +4,13 @@ import { useState } from 'react';
 import { deleteField, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { normalizeCustomerVideoUrl } from '@/lib/customer-video-url';
+import { readSuggestion } from '@/lib/customer-video-sync';
+import CustomerVideoSuggestionReview from './CustomerVideoSuggestionReview';
 import styles from './CustomerVideoLink.module.css';
 
-export default function CustomerVideoLink({ assignmentId, url }: { assignmentId: string; url?: string }) {
+export default function CustomerVideoLink({ assignmentId, url, suggestion }: { assignmentId: string; url?: string; suggestion?: unknown }) {
     const saved = typeof url === 'string' ? url : '';
+    const pendingSuggestion = saved.trim() ? null : readSuggestion({ customerVideoSuggestion: suggestion });
     const safeUrl = normalizeCustomerVideoUrl(saved);
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState('');
@@ -24,7 +27,9 @@ export default function CustomerVideoLink({ assignmentId, url }: { assignmentId:
         setSaving(true);
         setMessage('');
         try {
-            await updateDoc(doc(db, 'assignments', assignmentId), { customerVideoUrl: normalized || deleteField() });
+            await updateDoc(doc(db, 'assignments', assignmentId), normalized
+                ? { customerVideoUrl: normalized, customerVideoSource: 'manual', customerVideoMatch: deleteField(), customerVideoSuggestion: deleteField() }
+                : { customerVideoUrl: deleteField(), customerVideoSource: deleteField(), customerVideoMatch: deleteField() });
             setEditing(false);
             setMessage(normalized ? 'Bağlantı kaydedildi.' : 'Bağlantı kaldırıldı.');
         } catch {
@@ -54,6 +59,7 @@ export default function CustomerVideoLink({ assignmentId, url }: { assignmentId:
                 <button type="button" disabled={saving} onClick={() => { setEditing(false); setMessage(''); }}>Vazgeç</button>
             </div>
         </form> : <>
+            {pendingSuggestion && <CustomerVideoSuggestionReview assignmentId={assignmentId} suggestion={pendingSuggestion} />}
             <span className={styles.url}>{saved || 'Henüz bağlantı eklenmedi.'}</span>
             <div className={styles.actions}>
                 <button type="button" onClick={() => { setDraft(saved); setMessage(''); setEditing(true); }}>{saved ? 'Düzenle' : 'Bağlantı ekle'}</button>

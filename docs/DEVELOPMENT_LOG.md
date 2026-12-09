@@ -1,5 +1,19 @@
 # BlumeCore — Geliştirme kaydı
 
+## 2026-12-09 — Onay bekleyen müşteri videosu önerileri panelde
+
+- **Sorun:** Apps Script'in Telegram özeti “BlumeCore panelinde onay bekleyen öneri” diyordu, ancak eşik altındaki öneriler (`assignments.customerVideoSuggestion`) yalnızca Firestore'a yazılıyor, panelde hiçbir ekranda okunmuyordu; onay/ret arayüzü yapılmamıştı.
+- **Değişiklik:** `decideSuggestionApproval` ve `listPendingSuggestions` (`src/lib/customer-video-sync.ts`) eklendi; istemci transaction'ları `src/lib/customer-video-review.ts` içinde. `CustomerVideoSuggestionReview` öneriyi (başlık, güven, gerekçe, videoya git) Onayla / Yanlış, reddet düğmeleriyle gösterir; `CustomerVideoLink` (YouTuber detayı Videolar sekmesi ve video detayı) bağlantı boşsa bunu gösterir. YouTubers başlığına sayılı “Onay Bekleyen Videolar” düğmesi ve `CustomerVideoSuggestionsModal` eklendi. Elle kayıt artık `customerVideoSource: 'manual'` yazar ve bekleyen öneriyi siler. Telegram satırına sayfa yolu eklendi (`CustomerVideoSync.gs`). Proje haritası güncellendi.
+- **Doğrulama:** `npx tsc --noEmit` ve değişen kaynaklarda ESLint geçti. `npm test`: 239 geçti, 9 emülatör testi atlandı (yeni testler: öneri onay kararı ve bekleyen öneri listesi). Apps Script dosyası `node --check` ile kontrol edildi. Tarayıcıda arayüz, canlı Firestore transaction'ı ve gerçek Telegram mesajı denenmedi.
+- **Kalan iş:** Uygulamanın yayımlanması gerekir. Telegram satırındaki yeni yol bilgisi için güncel `CustomerVideoSync.gs` canlı Apps Script projesine elle kopyalanmalı (kopyalanmasa da panel özelliği çalışır).
+
+## 2026-12-09 — YouTuber'lara 2. kanal ve iki kanalda müşteri videosu araması
+
+- **Değişiklik:** `ChannelLinkEditor` alan/etiket parametresi aldı; `CalendarModal` içinde “2. kanal linki” bölümü opsiyonel `youtubers.secondChannelUrl` alanını yazar, başlıkta iki kanal bağlantısı gösterilir (`catalog/page.tsx` değeri canlı listeden geçirir). `getYoutuberChannelUrls` (`src/lib/channel-url.ts`) eklendi; `buildPendingItem` iş listesine `youtuber.channelUrls` ekledi, geriye uyumluluk için `channelUrl` listenin ilk elemanı olarak kaldı. `integrations/apps-script/CustomerVideoSync.gs` her kanalın yüklemelerini (kanal başına 60 aday) birleştirip tek OpenAI çağrısında eşleştiriyor. Proje haritası güncellendi.
+- **Doğrulama:** `npx tsc --noEmit` ve değişen kaynaklarda ESLint geçti. `npm test`: 235 geçti, 9 emülatör testi atlandı (yeni testler: kanal listesi ve iş listesindeki `channelUrls`). Apps Script dosyası `node --check` ile sözdizimi kontrolünden geçti. Tarayıcıda arayüz, canlı Firestore ve gerçek Apps Script/YouTube çalıştırması denenmedi.
+- **Apps Script senkronu:** Canlı “Youtuber Outreach” projesindeki `CustomerVideoSync.gs` önce depodaki önceki sürümle birebir aynı bulundu, sonra güncel depo içeriğiyle değiştirilip kaydedildi; sayfa yeniden yüklendikten sonra içerik özeti depo dosyasıyla eşleşti. Script çalıştırılmadı.
+- **Kalan iş:** Uygulama yayımlanana kadar canlı API `channelUrls` göndermez; script bu sürede `channelUrl` yedeğiyle yalnızca ana kanalı tarar. Yayımlandıktan sonra `cvsTestConnection` / `cvsDryRun` ile iki kanallı bir YouTuber'da deneme yapılmadı.
+
 ## 2026-12-01 — Eski müşterileri Follow Ups export'undan çıkarma
 
 - **Değişiklik:** `src/lib/discord-contacts.ts`, `Old Customer` aşamasındaki takipleri Discord export gruplamasına almıyor. Aynı kişinin başka uygun takibi varsa o takip kullanılıyor; katalog export'u değişmedi. Proje haritası güncellendi.

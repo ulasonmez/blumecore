@@ -7,3 +7,8 @@
 .actions button:global(.btn-primary) { color: #fff; }
 .hint, .feedback { font-size: 12px; margin-top: 6px; color: var(--text-secondary); }
 .feedback:empty { display: none; }
+.suggestion { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; padding: 8px 10px; border: 1px dashed var(--accent-orange); border-radius: 8px; min-width: 0; }
+.suggestionLabel { color: var(--accent-orange); font-size: 12px; font-weight: 600; }
+.suggestionTitle { font-size: 13px; overflow-wrap: anywhere; }
+.suggestion .hint { margin-top: 0; }
+.suggestion .actions { margin-top: 4px; }

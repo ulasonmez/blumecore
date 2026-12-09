@@ -39,6 +39,7 @@ interface YoutuberAssignment {
     createdAt?: number;
     brokerId?: string;
     customerVideoUrl?: string;
+    customerVideoSuggestion?: unknown;
 }
 
 interface VideoDetailModalProps {
@@ -513,7 +514,7 @@ export default function VideoDetailModal({
                                             </div>
                                         ) : null}
 
-                                        <CustomerVideoLink assignmentId={a.id} url={a.customerVideoUrl} />
+                                        <CustomerVideoLink assignmentId={a.id} url={a.customerVideoUrl} suggestion={a.customerVideoSuggestion} />
 
                                         {/* Minecraft Mod Access Summary */}
                                         {linkedMods.length > 0 && (

@@ -5,6 +5,8 @@ import {
     buildPendingItem,
     decideCustomerVideoRejection,
     decideCustomerVideoUpdate,
+    decideSuggestionApproval,
+    listPendingSuggestions,
     extractYoutubeVideoId,
     MAX_REJECTED_VIDEO_IDS,
     parseCustomerVideoRejection,
@@ -214,7 +216,7 @@ describe('buildPendingItem', () => {
             assignedAt: NOW,
             lastCheckedAt: null,
             checkIntervalDays: 1,
-            youtuber: { id: 'yt1', name: 'Güncel Ad', channelUrl: 'https://youtube.com/@kanal' },
+            youtuber: { id: 'yt1', name: 'Güncel Ad', channelUrl: 'https://youtube.com/@kanal', channelUrls: ['https://youtube.com/@kanal'] },
             originalVideo: { id: 'v1', title: 'Orijinal', url: 'https://youtu.be/orig1234567' },
             pendingSuggestion: { url: 'https://www.youtube.com/watch?v=abcDEF12345', videoId: 'abcDEF12345', title: 'T', confidence: 0.6 },
             rejectedVideoIds: ['zzz']
@@ -225,7 +227,20 @@ describe('buildPendingItem', () => {
         const item = buildPendingItem('as2', { youtuberId: 'yt9', name: 'Kayıtlı Ad', createdAt: { toMillis: () => 123 } }, null, null, NOW);
         assert.equal(item?.youtuber.name, 'Kayıtlı Ad');
         assert.equal(item?.youtuber.channelUrl, null);
+        assert.deepEqual(item?.youtuber.channelUrls, []);
         assert.equal(item?.assignedAt, 123);
+    });
+
+    it('ikinci kanalı listeye ekler; yalnızca ikinci kanal varsa onu ana link olarak da verir', () => {
+        const both = buildPendingItem('as3', { youtuberId: 'yt1' },
+            { name: 'A', channelUrl: 'https://youtube.com/@ana', secondChannelUrl: ' https://youtube.com/@ikinci ' }, null, NOW);
+        assert.equal(both?.youtuber.channelUrl, 'https://youtube.com/@ana');
+        assert.deepEqual(both?.youtuber.channelUrls, ['https://youtube.com/@ana', 'https://youtube.com/@ikinci']);
+
+        const onlySecond = buildPendingItem('as4', { youtuberId: 'yt1' },
+            { name: 'A', channelUrl: null, secondChannelUrl: 'https://youtube.com/@ikinci' }, null, NOW);
+        assert.equal(onlySecond?.youtuber.channelUrl, 'https://youtube.com/@ikinci');
+        assert.deepEqual(onlySecond?.youtuber.channelUrls, ['https://youtube.com/@ikinci']);
     });
 });
 
@@ -328,5 +343,54 @@ describe('Entegrasyon anahtarı ve route ön kontrolleri', () => {
         assert.equal((await POST(req(`Bearer ${SECRET}`, { method: 'POST', body: 'json değil' }))).status, 400);
         const res = await POST(req(`Bearer ${SECRET}`, { method: 'POST', body: JSON.stringify({ assignmentId: 'as1', customerVideoUrl: 'https://evil.test', confidence: 0.9 }) }));
         assert.equal(res.status, 400);
+    });
+});
+
+describe('decideSuggestionApproval', () => {
+    const suggestion = { url: 'https://www.youtube.com/watch?v=abcDEF12345', videoId: 'abcDEF12345', title: 'Müşteri videosu', confidence: 0.7, reason: 'başlık benzer', suggestedAt: 5 };
+
+    it('öneriyi onaylanmış bağlantı olarak yazar ve öneriyi siler', () => {
+        const d = decideSuggestionApproval({ customerVideoSuggestion: suggestion }, 'abcDEF12345', 100);
+        assert.equal(d.outcome, 'APPROVED');
+        assert.equal(d.set?.customerVideoUrl, 'https://www.youtube.com/watch?v=abcDEF12345');
+        assert.equal(d.set?.customerVideoSource, 'approved');
+        assert.deepEqual(d.set?.customerVideoMatch, { videoId: 'abcDEF12345', title: 'Müşteri videosu', confidence: 0.7, reason: 'başlık benzer', matchedAt: 100 });
+        assert.deepEqual(d.remove, ['customerVideoSuggestion']);
+    });
+
+    it('dolu bağlantının üzerine yazmaz, eskimiş öneriyi temizler', () => {
+        const d = decideSuggestionApproval({ customerVideoUrl: 'https://youtu.be/manual12345', customerVideoSuggestion: suggestion }, 'abcDEF12345', 100);
+        assert.equal(d.outcome, 'ALREADY_SET');
+        assert.equal(d.set, null);
+        assert.deepEqual(d.remove, ['customerVideoSuggestion']);
+    });
+
+    it('öneri değişmişse veya yoksa hiçbir şey yazmaz', () => {
+        assert.equal(decideSuggestionApproval({ customerVideoSuggestion: suggestion }, 'otherVID123', 100).outcome, 'STALE');
+        const none = decideSuggestionApproval({}, 'abcDEF12345', 100);
+        assert.equal(none.outcome, 'STALE');
+        assert.equal(none.set, null);
+        assert.deepEqual(none.remove, []);
+    });
+});
+
+describe('listPendingSuggestions', () => {
+    const s = (videoId: string, suggestedAt: number) => ({ url: `https://www.youtube.com/watch?v=${videoId}`, videoId, title: null, confidence: 0.6, reason: null, suggestedAt });
+
+    it('yalnızca bağlantısı boş ve önerisi olan atamaları en yeni önce listeler', () => {
+        const items = listPendingSuggestions([
+            { id: 'a1', youtuberId: 'y1', videoId: 'v1', createdAt: 10, customerVideoSuggestion: s('aaaaaaaaaaa', 1) },
+            { id: 'a2', youtuberId: 'y2', videoId: 'v2', customerVideoSuggestion: s('bbbbbbbbbbb', 2) },
+            { id: 'a3', youtuberId: 'y1', videoId: 'v1', customerVideoUrl: 'https://youtu.be/ccccccccccc', customerVideoSuggestion: s('ccccccccccc', 3) },
+            { id: 'a4', youtuberId: 'y1', videoId: 'v1' },
+            { id: 'a5', youtuberId: 'gone', name: 'Eski Ad', videoId: 'missing', customerVideoSuggestion: s('ddddddddddd', 0) }
+        ], [{ id: 'y1', name: 'Ali' }, { id: 'y2', name: 'Veli' }], [{ id: 'v1', title: 'Mod 1' }, { id: 'v2', title: 'Mod 2' }]);
+
+        assert.deepEqual(items.map(i => i.assignmentId), ['a2', 'a1', 'a5']);
+        assert.equal(items[0].youtuberName, 'Veli');
+        assert.equal(items[1].originalVideoTitle, 'Mod 1');
+        assert.equal(items[1].assignedAt, 10);
+        assert.equal(items[2].youtuberName, 'Eski Ad');
+        assert.equal(items[2].originalVideoTitle, 'Silinmiş video');
     });
 });
