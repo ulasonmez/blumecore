@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, CircleDashed, Search, XCircle } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Gift, Search, XCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { tr } from 'date-fns/locale';
 import styles from './PaymentVideoLinks.module.css';
@@ -21,6 +21,16 @@ export function PaymentStatusBadge({ status, compact = false }: { status: VideoP
         <span className={`${styles.badge} ${styles[status]}`} title={PAYMENT_STATUS_LABELS[status]}>
             <Icon size={compact ? 13 : 14} aria-hidden="true" />
             {compact ? <span className={styles.srOnly}>{PAYMENT_STATUS_LABELS[status]}</span> : PAYMENT_STATUS_LABELS[status]}
+        </span>
+    );
+}
+
+/** Bedava verilen atama: ödeme durumu yerine gösterilir. */
+export function FreeAssignmentBadge() {
+    return (
+        <span className={`${styles.badge} ${styles.free}`} title="Bedava verildi; ödeme beklenmiyor">
+            <Gift size={14} aria-hidden="true" />
+            Ücretsiz
         </span>
     );
 }

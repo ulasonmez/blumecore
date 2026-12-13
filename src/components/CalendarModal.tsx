@@ -15,8 +15,8 @@ import ChannelLinkEditor from './ChannelLinkEditor';
 import YoutuberNameEditor from './YoutuberNameEditor';
 import CustomerVideoLink from './CustomerVideoLink';
 import RecordModal, { type RecordEditData } from './RecordModal';
-import { PaymentStatusBadge } from './PaymentVideoLinks';
-import { readAssignmentPrice } from '@/lib/assignment-price';
+import { FreeAssignmentBadge, PaymentStatusBadge } from './PaymentVideoLinks';
+import { isFreeAssignment, readAssignmentPrice } from '@/lib/assignment-price';
 import {
     buildVideoPaymentMap,
     getVideoPaymentStatus,
@@ -58,6 +58,7 @@ interface AssignmentData {
     customerVideoSuggestion?: unknown;
     brokerId?: string;
     price?: unknown;
+    isFree?: unknown;
 }
 
 interface VideoData {
@@ -157,9 +158,14 @@ export default function CalendarModal({
     const paymentMap = buildVideoPaymentMap(records, assignmentToVideo);
     const validAssignments = assignments.filter(a => videos.some(v => v.id === a.videoId));
     const videoTitle = (videoId: string) => videos.find(v => v.id === videoId)?.title || 'Bilinmeyen Video';
+    // Ücretsiz atamalar ödeme durumuna sayılmaz; ayrı gösterilir.
     const statusCounts = validAssignments.reduce(
-        (acc, a) => { acc[getVideoPaymentStatus(paymentMap, a.videoId)] += 1; return acc; },
-        { paid: 0, partial: 0, unpaid: 0 }
+        (acc, a) => {
+            if (isFreeAssignment(a)) acc.free += 1;
+            else acc[getVideoPaymentStatus(paymentMap, a.videoId)] += 1;
+            return acc;
+        },
+        { paid: 0, partial: 0, unpaid: 0, free: 0 }
     );
     const saveNote = async (event: React.FormEvent) => {
         event.preventDefault();
@@ -347,6 +353,7 @@ export default function CalendarModal({
                                     <PaymentStatusBadge status="paid" /> <strong>{statusCounts.paid}</strong>
                                     <PaymentStatusBadge status="partial" /> <strong>{statusCounts.partial}</strong>
                                     <PaymentStatusBadge status="unpaid" /> <strong>{statusCounts.unpaid}</strong>
+                                    {statusCounts.free > 0 && <><FreeAssignmentBadge /> <strong>{statusCounts.free}</strong></>}
                                 </div>
                             )}
                             {(() => {
@@ -379,8 +386,8 @@ export default function CalendarModal({
                                                 </div>
                                             </div>
                                             <div className={styles.videoPayment}>
-                                                <PaymentStatusBadge status={paymentStatus} />
-                                                {readAssignmentPrice(assignment.price) !== null && (
+                                                {isFreeAssignment(assignment) ? <FreeAssignmentBadge /> : <PaymentStatusBadge status={paymentStatus} />}
+                                                {!isFreeAssignment(assignment) && readAssignmentPrice(assignment.price) !== null && (
                                                     <span style={{ marginLeft: '8px', fontSize: '12px', fontWeight: 700, color: 'var(--accent-green)' }}>
                                                         ${readAssignmentPrice(assignment.price)}
                                                     </span>

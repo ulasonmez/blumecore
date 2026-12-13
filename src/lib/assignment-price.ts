@@ -11,6 +11,14 @@ export function readAssignmentPrice(value: unknown): number | null {
         : null;
 }
 
+/**
+ * Bedava verilen video ataması (`assignments.isFree === true`). Ücretsiz atama silinmez: mod erişimi
+ * ve geçmiş korunur, ancak ödeme beklenmez ve fiyat aktarma listesine girmez.
+ */
+export function isFreeAssignment(assignment: { isFree?: unknown }): boolean {
+    return assignment.isFree === true;
+}
+
 /** Formdaki fiyat metni: boş → `null`, geçersiz → `'invalid'`, aksi hâlde sayı. */
 export function parsePriceInput(raw: string): number | null | 'invalid' {
     const trimmed = raw.trim();
@@ -90,6 +98,7 @@ export interface PriceImportAssignmentInput {
     name?: unknown;
     note?: unknown;
     price?: unknown;
+    isFree?: unknown;
     source?: unknown;
     createdAt?: unknown;
 }
@@ -108,6 +117,8 @@ export interface PriceImportOverview {
     rows: PriceImportRow[];
     /** Zaten geçerli fiyatı olan atama sayısı. */
     alreadyPriced: number;
+    /** Ücretsiz işaretlenmiş atama sayısı. */
+    free: number;
     counts: Record<NotePriceGuess['kind'], number>;
 }
 
@@ -125,9 +136,14 @@ export function buildPriceImportOverview(
     const counts: PriceImportOverview['counts'] = { found: 0, multiple: 0, numberOnly: 0, otherCurrency: 0, none: 0 };
     const rows: PriceImportRow[] = [];
     let alreadyPriced = 0;
+    let free = 0;
 
     for (const assignment of assignments) {
         if (assignment.source === 'mods') continue;
+        if (isFreeAssignment(assignment)) {
+            free++;
+            continue;
+        }
         if (readAssignmentPrice(assignment.price) !== null) {
             alreadyPriced++;
             continue;
@@ -152,5 +168,5 @@ export function buildPriceImportOverview(
         (b.createdAt ?? 0) - (a.createdAt ?? 0) ||
         a.assignmentId.localeCompare(b.assignmentId)
     );
-    return { rows, alreadyPriced, counts };
+    return { rows, alreadyPriced, free, counts };
 }

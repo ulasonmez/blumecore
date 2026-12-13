@@ -3,6 +3,7 @@
 // (`buildVideoPaymentMap`) kuralla hesaplanarak yalnızca "Ödenmedi" olanlarıyla gruplar.
 // Kısmi ödenenler ve katalogda olmayan videolar listeye girmez.
 
+import { isFreeAssignment } from './assignment-price';
 import { buildPaymentMapsByYoutuber, getYoutuberVideoPaymentStatus, type PaymentRecordLike } from './payment-links';
 
 export interface UnpaidAssignmentInput {
@@ -14,6 +15,7 @@ export interface UnpaidAssignmentInput {
     source?: unknown;
     createdAt?: unknown;
     brokerId?: unknown;
+    isFree?: unknown;
 }
 
 export interface UnpaidRecordInput extends PaymentRecordLike {
@@ -54,8 +56,10 @@ export function buildUnpaidVideoGroups(
     const youtuberNames = new Map(youtubers.map(youtuber => [youtuber.id, youtuber.name]));
 
     // YouTuber detayındaki Videolar sekmesiyle aynı kapsam: mod kaynaklı ve videosuz atamalar sayılmaz.
+    // Ücretsiz işaretlenen atamalardan ödeme beklenmez.
     const validAssignments = assignments.filter(assignment =>
         assignment.source !== 'mods' &&
+        !isFreeAssignment(assignment) &&
         typeof assignment.videoId === 'string' && videoTitles.has(assignment.videoId) &&
         typeof assignment.youtuberId === 'string' && assignment.youtuberId !== ''
     );

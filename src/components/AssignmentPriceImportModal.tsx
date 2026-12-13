@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { format } from 'date-fns';
 import { tr } from 'date-fns/locale';
-import { collection, doc, onSnapshot, query, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteField, doc, onSnapshot, query, where, writeBatch } from 'firebase/firestore';
 import modalStyles from '@/components/CalendarModal.module.css';
 import styles from '@/components/AssignmentPriceImportModal.module.css';
 import { db } from '@/lib/firebase';
@@ -118,6 +118,37 @@ export default function AssignmentPriceImportModal({ isOpen, onClose }: Assignme
         });
     };
 
+    /** Seçili satırları bedava verildi olarak işaretler; tutar gerekmez, mod erişimi ve atama korunur. */
+    const handleMarkFree = async () => {
+        if (!user || isSaving || selectedRows.length === 0) return;
+        if (!window.confirm(`${selectedRows.length} video ataması "Ücretsiz" işaretlenecek. Atamalar ve mod erişimleri silinmez; beklenen ödemelerde görünmezler. Devam edilsin mi?`)) return;
+        setIsSaving(true);
+        setSaveError('');
+        setSaveMessage('');
+        let written = 0;
+        try {
+            for (let start = 0; start < selectedRows.length; start += 450) {
+                const chunk = selectedRows.slice(start, start + 450);
+                const batch = writeBatch(db);
+                for (const row of chunk) {
+                    batch.update(doc(db, 'assignments', row.assignmentId), { isFree: true, price: deleteField() });
+                }
+                await batch.commit();
+                written += chunk.length;
+            }
+            setSaveMessage(`${written} atama ücretsiz işaretlendi. Bu satırlar listeden kalktı.`);
+            setSelectionEdits({});
+            setAmountEdits({});
+        } catch (error) {
+            console.error('Error marking assignments free:', error);
+            setSaveError(written > 0
+                ? `${written} atama ücretsiz işaretlendi, kalanlar yazılamadı. Listeyi kontrol edip tekrar deneyin.`
+                : 'Ücretsiz işareti yazılamadı. Tekrar deneyin.');
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
     const handleSave = async () => {
         if (!user || isSaving || selectedRows.length === 0 || invalidSelected.length > 0) return;
         if (!window.confirm(`${selectedRows.length} video atamasına fiyat yazılacak. Notlar değişmez. Devam edilsin mi?`)) return;
@@ -158,7 +189,7 @@ export default function AssignmentPriceImportModal({ isOpen, onClose }: Assignme
                         <h2 className={modalStyles.title}>Video fiyatlarını notlardan aktar</h2>
                         <span className={styles.subtitle}>
                             {overview
-                                ? `${rows.length} fiyatsız atama · ${overview.alreadyPriced} atamada fiyat var`
+                                ? `${rows.length} fiyatsız atama · ${overview.alreadyPriced} atamada fiyat var · ${overview.free} ücretsiz`
                                 : 'Yükleniyor…'}
                         </span>
                     </div>
@@ -168,7 +199,7 @@ export default function AssignmentPriceImportModal({ isOpen, onClose }: Assignme
                 </div>
 
                 <p className={styles.hint}>
-                    Notlarda “40$”, “$40”, “40 USD”, “40 dolar” gibi yazılan tutarlar önerilir. Yalnızca seçtiğiniz satırların fiyat alanı yazılır; not olduğu gibi kalır. Tutarı satırda düzeltebilirsiniz.
+                    Notlarda “40$”, “$40”, “40 USD”, “40 dolar” gibi yazılan tutarlar önerilir. Yalnızca seçtiğiniz satırların fiyat alanı yazılır; not olduğu gibi kalır. Tutarı satırda düzeltebilirsiniz. Bedava verilen videoları seçip “ücretsiz işaretle” deyin; atama ve mod erişimi silinmez.
                 </p>
 
                 <div className={styles.filters} role="tablist">
@@ -265,6 +296,15 @@ export default function AssignmentPriceImportModal({ isOpen, onClose }: Assignme
                         style={{ width: '100%' }}
                     >
                         {isSaving ? 'Yazılıyor…' : `Seçili ${selectedRows.length} atamaya fiyat yaz`}
+                    </button>
+                    <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => { void handleMarkFree(); }}
+                        disabled={isSaving || selectedRows.length === 0}
+                        style={{ width: '100%' }}
+                    >
+                        Seçili {selectedRows.length} atamayı ücretsiz işaretle (bedava verildi)
                     </button>
                 </div>
             </div>

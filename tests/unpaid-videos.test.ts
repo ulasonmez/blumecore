@@ -94,3 +94,16 @@ test('aracı üzerinden satılan videolarda aracı adı gelir, silinmiş aracı 
         ['a3', null, null],
     ]);
 });
+
+test('ücretsiz işaretlenen atamalar ödenmemiş listesine girmez', () => {
+    const groups = buildUnpaidVideoGroups(
+        [
+            { id: 'a1', youtuberId: 'y1', videoId: 'v1', createdAt: 2, isFree: true },
+            { id: 'a2', youtuberId: 'y1', videoId: 'v2', createdAt: 1 },
+        ],
+        [],
+        videos,
+        youtubers,
+    );
+    assert.deepEqual(groups[0].items.map(i => i.assignmentId), ['a2']);
+});

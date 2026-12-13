@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
     buildPriceImportOverview,
     guessPriceFromNote,
+    isFreeAssignment,
     parsePriceInput,
     readAssignmentPrice,
     suggestedAmount,
@@ -63,4 +64,20 @@ test('aktarma listesi fiyatsız satış atamalarını sıralı verir', () => {
     assert.deepEqual(overview.counts, { found: 2, multiple: 0, numberOnly: 0, otherCurrency: 0, none: 2 });
     assert.equal(overview.rows[3].youtuberName, 'Eski');
     assert.equal(overview.rows[3].videoTitle, 'Bilinmeyen video');
+});
+
+test('ücretsiz atamalar aktarma listesine girmez ve ayrıca sayılır', () => {
+    const overview = buildPriceImportOverview(
+        [
+            { id: 'a1', youtuberId: 'y1', videoId: 'v1', note: '', isFree: true },
+            { id: 'a2', youtuberId: 'y1', videoId: 'v1', note: '' },
+            { id: 'a3', youtuberId: 'y1', videoId: 'v1', note: '', isFree: 'true' },
+        ],
+        [{ id: 'v1', title: 'İnek' }],
+        [{ id: 'y1', name: 'Ali' }],
+    );
+    assert.equal(overview.free, 1);
+    assert.deepEqual(overview.rows.map(row => row.assignmentId), ['a2', 'a3']);
+    assert.equal(isFreeAssignment({ isFree: true }), true);
+    assert.equal(isFreeAssignment({}), false);
 });

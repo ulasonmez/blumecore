@@ -11,7 +11,7 @@ import { useAuth } from '@/lib/auth-context';
 import { authenticatedFetch } from '@/lib/api-client';
 import { createSearchMatcher } from '@/lib/search';
 import PaymentVideoPicker, { type PayableVideo } from './PaymentVideoLinks';
-import { guessPriceFromNote, parsePriceInput, readAssignmentPrice, suggestedAmount } from '@/lib/assignment-price';
+import { guessPriceFromNote, isFreeAssignment, parsePriceInput, readAssignmentPrice, suggestedAmount } from '@/lib/assignment-price';
 import {
     buildVideoPaymentMap,
     convertLegacyLinks,
@@ -64,6 +64,8 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
     // Video atamasının satış fiyatı (dolar); `assignments.price` alanına yazılır.
     const [videoPrice, setVideoPrice] = useState('');
     const [priceError, setPriceError] = useState('');
+    // Bedava verilen atama: fiyat yazılmaz, ödeme beklenmez (`assignments.isFree`).
+    const [isFreeVideo, setIsFreeVideo] = useState(false);
     const [description, setDescription] = useState('');
     const [recordType, setRecordType] = useState<'income' | 'expense' | 'video'>('income');
     const [selectedId, setSelectedId] = useState('');
@@ -196,6 +198,7 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
                 setDescription(editData.note || '');
                 const storedPrice = readAssignmentPrice(editData.price);
                 setVideoPrice(storedPrice !== null ? String(storedPrice) : '');
+                setIsFreeVideo(isFreeAssignment({ isFree: editData.isFree }));
             } else {
                 setRecordType(editData.type || 'income');
                 setSelectedId(editData.youtuberId || editData.teamMemberId || '');
@@ -208,6 +211,7 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
         } else {
             setAmount('');
             setVideoPrice('');
+            setIsFreeVideo(false);
             setDescription('');
             setRecordType('income');
             setSelectedId('');
@@ -271,7 +275,7 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
             if (recordType === 'video') {
                 const selectedYoutuber = youtubers.find(y => y.id === selectedId);
                 if (selectedYoutuber) {
-                    const parsedPrice = parsePriceInput(videoPrice);
+                    const parsedPrice = isFreeVideo ? null : parsePriceInput(videoPrice);
                     if (parsedPrice === 'invalid') {
                         setPriceError('Fiyat 0\'dan büyük bir sayı olmalı (ör. 40 veya 40.5).');
                         return;
@@ -288,12 +292,14 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
                     if (editData?.id && editType === 'assignment') {
                         await updateDoc(doc(db, "assignments", editData.id), {
                             ...data,
-                            price: parsedPrice ?? deleteField()
+                            price: parsedPrice ?? deleteField(),
+                            isFree: isFreeVideo ? true : deleteField()
                         });
                     } else {
                         const newDoc = await addDoc(collection(db, "assignments"), {
                             ...data,
                             ...(parsedPrice !== null ? { price: parsedPrice } : {}),
+                            ...(isFreeVideo ? { isFree: true } : {}),
                             delivered: false,
                             userId: user.uid,
                             createdAt: initialDate.getTime(),
@@ -697,7 +703,7 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
                     )}
 
                     {recordType === 'video' && (() => {
-                        const noteSuggestion = videoPrice.trim() ? null : suggestedAmount(guessPriceFromNote(description));
+                        const noteSuggestion = isFreeVideo || videoPrice.trim() ? null : suggestedAmount(guessPriceFromNote(description));
                         return (
                             <div>
                                 <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: 'var(--text-secondary)' }}>
@@ -712,6 +718,7 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
                                         placeholder="Örn: 40"
                                         value={videoPrice}
                                         onChange={(e) => { setVideoPrice(e.target.value); setPriceError(''); }}
+                                        disabled={isFreeVideo}
                                         style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: `1px solid ${priceError ? 'var(--accent-red)' : 'var(--border-color)'}`, color: 'var(--text-primary)', padding: '12px 12px 12px 38px', borderRadius: '8px', outline: 'none' }}
                                         min="0"
                                         step="0.01"
@@ -728,6 +735,15 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
                                     </button>
                                 )}
                                 {priceError && <div role="alert" style={{ marginTop: '6px', color: 'var(--accent-red)', fontSize: '12px' }}>{priceError}</div>}
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px', fontSize: '13px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={isFreeVideo}
+                                        onChange={(e) => { setIsFreeVideo(e.target.checked); if (e.target.checked) { setVideoPrice(''); setPriceError(''); } }}
+                                        style={{ width: '16px', height: '16px', padding: 0 }}
+                                    />
+                                    Ücretsiz (bedava verildi, ödeme beklenmiyor)
+                                </label>
                             </div>
                         );
                     })()}

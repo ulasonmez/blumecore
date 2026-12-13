@@ -1,5 +1,12 @@
 # BlumeCore — Geliştirme kaydı
 
+## 2026-12-13 — Bedava verilen atamalar için “Ücretsiz” işareti
+
+- **Neden:** Fiyat aktarma sonrası 59 atama fiyatsız kaldı; bir kısmı YouTuber'lara bedava verilen modlar. Sahip bunları ekrandan kaldırmak istedi. Atamayı silmek o atamadan gelen mod erişimini geri alıp README izin listesinden UUID çıkarabileceği için sahiple “Ücretsiz” işaretlemede karar kılındı.
+- **Değişiklik:** `assignments.isFree` ve `isFreeAssignment` (`src/lib/assignment-price.ts`). Ücretsiz atamalar ödenmemiş listelerinden (`buildUnpaidVideoGroups`) ve fiyat aktarma listesinden çıkıyor. `AssignmentPriceImportModal` seçili satırları ücretsiz işaretleyen düğme ve sayaç; `RecordModal` video türünde “Ücretsiz” kutusu; `CalendarModal` ve `BrokerModal` kartlarında `FreeAssignmentBadge`. Proje haritası güncellendi.
+- **Doğrulama:** Tip kontrolü ve `npm run build` geçti. `node --import tsx --test tests/*.test.ts`: 252 geçti, 9 emülatör testi atlandı (yeni: ücretsiz atamanın aktarma ve ödenmemiş listelerinden çıkması). Değişen dosyalarda yeni ESLint hatası yok (`RecordModal` 4 hata önceden vardı). Canlıda denenmedi.
+- **Kalan iş:** Fiyatı bilinmeyen atamaların fiyatları alınan ödeme kayıtlarına bakılarak girilecek (sahip bunu Codex'e yaptıracak); ardından planın 3–4. adımları.
+
 ## 2026-12-13 — Video atamalarına fiyat alanı ve notlardan fiyat aktarma
 
 - **Neden:** Beklenen ödemelerde manuel kayıtlar ile otomatik (ödenmemiş video) liste aynı borcu iki kez ve farklı biçimde gösteriyordu; fiyat yalnızca atama notunda yazı olarak (“40$”) tutuluyordu. Sahiple kararlaştırılan plan: tek kaynak video atamaları olacak. Bu kayıt planın 1–2. adımıdır.

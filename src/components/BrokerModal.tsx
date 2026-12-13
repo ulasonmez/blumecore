@@ -10,7 +10,8 @@ import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
 import { normalizeCustomerVideoUrl } from '@/lib/customer-video-url';
-import { PaymentStatusBadge } from './PaymentVideoLinks';
+import { FreeAssignmentBadge, PaymentStatusBadge } from './PaymentVideoLinks';
+import { isFreeAssignment } from '@/lib/assignment-price';
 import {
     buildPaymentMapsByYoutuber,
     getYoutuberVideoPaymentStatus,
@@ -48,6 +49,7 @@ interface AssignmentData {
     source?: string;
     brokerId?: string;
     customerVideoUrl?: string;
+    isFree?: unknown;
 }
 
 interface VideoData {
@@ -140,7 +142,7 @@ export default function BrokerModal({
     const videoTitle = (videoId: string) => videos.find(v => v.id === videoId)?.title || 'Bilinmeyen Video';
     // Rozet yalnızca katalogda olan, mod kaynaklı olmayan video atamalarında gösterilir (ödemeye yalnızca bunlar bağlanabilir).
     const paymentStatusOf = (assignment: AssignmentData) =>
-        assignment.source !== 'mods' && videos.some(v => v.id === assignment.videoId)
+        assignment.source !== 'mods' && !isFreeAssignment(assignment) && videos.some(v => v.id === assignment.videoId)
             ? getYoutuberVideoPaymentStatus(paymentMaps, assignment.youtuberId, assignment.videoId)
             : null;
     const statusCounts = assignments.reduce(
@@ -294,6 +296,11 @@ export default function BrokerModal({
                                             {paymentStatus && (
                                                 <div className={styles.videoPayment} style={{ marginLeft: 0 }}>
                                                     <PaymentStatusBadge status={paymentStatus} />
+                                                </div>
+                                            )}
+                                            {isFreeAssignment(assignment) && (
+                                                <div className={styles.videoPayment} style={{ marginLeft: 0 }}>
+                                                    <FreeAssignmentBadge />
                                                 </div>
                                             )}
                                             {assignment.note && (

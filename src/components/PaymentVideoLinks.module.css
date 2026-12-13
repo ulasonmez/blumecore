@@ -15,6 +15,7 @@
 .paid { color: var(--accent-green); background: rgba(152, 221, 183, 0.12); }
 .partial { color: var(--accent-orange); background: rgba(245, 168, 107, 0.12); }
 .unpaid { color: var(--accent-red); background: rgba(246, 157, 162, 0.12); }
+.free { color: var(--accent-blue); background: rgba(127, 178, 255, 0.12); }
 
 .srOnly {
     position: absolute;
