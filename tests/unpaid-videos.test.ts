@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildUnpaidVideoGroups } from '../src/lib/unpaid-videos';
+import { buildUnpaidVideoGroups, collectBrokerNames, formatUsd, summarizeUnpaidVideoGroups } from '../src/lib/unpaid-videos';
 
 const videos = [
     { id: 'v1', title: 'İnek Modu' },
@@ -34,7 +34,7 @@ test('yalnızca ödenmedi durumundaki atamalar YouTuber bazında gruplanır', ()
 
     assert.deepEqual(groups.map(g => g.youtuberName), ['çağrı', 'Zeynep']);
     assert.deepEqual(groups[1].items, [
-        { assignmentId: 'a1', videoId: 'v1', videoTitle: 'İnek Modu', note: 'not', createdAt: 100, brokerId: null, brokerName: null },
+        { assignmentId: 'a1', videoId: 'v1', videoTitle: 'İnek Modu', note: 'not', createdAt: 100, brokerId: null, brokerName: null, price: null },
     ]);
     assert.deepEqual(groups[0].items.map(i => i.assignmentId), ['a4']);
 });
@@ -106,4 +106,39 @@ test('ücretsiz işaretlenen atamalar ödenmemiş listesine girmez', () => {
         youtubers,
     );
     assert.deepEqual(groups[0].items.map(i => i.assignmentId), ['a2']);
+});
+
+test('tutarlar atama fiyatından toplanır, fiyatsız videolar ayrıca sayılır', () => {
+    const groups = buildUnpaidVideoGroups(
+        [
+            { id: 'a1', youtuberId: 'y1', videoId: 'v1', createdAt: 3, price: 40 },
+            { id: 'a2', youtuberId: 'y1', videoId: 'v2', createdAt: 2, price: 42.5 },
+            { id: 'a3', youtuberId: 'y1', videoId: 'v3', createdAt: 1 },
+            { id: 'a4', youtuberId: 'y3', videoId: 'v1', createdAt: 1, price: 50 },
+            // Ödenen videonun fiyatı toplama girmez
+            { id: 'a5', youtuberId: 'y3', videoId: 'v2', createdAt: 2, price: 999 },
+            // Ücretsiz atamanın eski fiyatı sayılmaz
+            { id: 'a6', youtuberId: 'y3', videoId: 'v3', createdAt: 3, price: 30, isFree: true },
+        ],
+        [{ id: 'r1', youtuberId: 'y3', type: 'income', paidVideos: [{ videoId: 'v2', coverage: 'full' }] }],
+        videos,
+        youtubers,
+    );
+
+    assert.deepEqual(groups.map(g => [g.youtuberName, g.totalAmount, g.unpricedCount]), [
+        ['Ali', 50, 0],
+        ['Zeynep', 82.5, 1],
+    ]);
+    assert.deepEqual(groups[1].items.map(i => i.price), [40, 42.5, null]);
+    assert.deepEqual(summarizeUnpaidVideoGroups(groups), { videoCount: 4, youtuberCount: 2, totalAmount: 132.5, unpricedCount: 1 });
+    assert.deepEqual(summarizeUnpaidVideoGroups([]), { videoCount: 0, youtuberCount: 0, totalAmount: 0, unpricedCount: 0 });
+});
+
+test('dolar biçimi ve aracı adları', () => {
+    assert.equal(formatUsd(40), '$40');
+    assert.equal(formatUsd(42.5), '$42.50');
+    assert.deepEqual(
+        collectBrokerNames([{ brokerName: 'Zeki' }, { brokerName: null }, { brokerName: 'Çağla' }, { brokerName: 'Zeki' }]),
+        ['Çağla', 'Zeki']
+    );
 });

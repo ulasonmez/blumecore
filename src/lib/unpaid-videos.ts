@@ -1,9 +1,10 @@
-// YouTubers sayfasındaki otomatik "Beklenen Ödemeler" listesi.
+// Otomatik "Beklenen Ödemeler" listesi (YouTubers sayfası ve Follow Ups aynı hesabı kullanır).
 // Her YouTuber'ın video atamalarını, ödeme durumu YouTuber detayındaki Videolar sekmesiyle aynı
 // (`buildVideoPaymentMap`) kuralla hesaplanarak yalnızca "Ödenmedi" olanlarıyla gruplar.
-// Kısmi ödenenler ve katalogda olmayan videolar listeye girmez.
+// Kısmi ödenenler, ücretsiz atamalar ve katalogda olmayan videolar listeye girmez.
+// Tutarlar atamanın `price` alanından gelir; fiyatsız atama toplamı eksik bırakır ve ayrıca sayılır.
 
-import { isFreeAssignment } from './assignment-price';
+import { isFreeAssignment, readAssignmentPrice } from './assignment-price';
 import { buildPaymentMapsByYoutuber, getYoutuberVideoPaymentStatus, type PaymentRecordLike } from './payment-links';
 
 export interface UnpaidAssignmentInput {
@@ -16,6 +17,7 @@ export interface UnpaidAssignmentInput {
     createdAt?: unknown;
     brokerId?: unknown;
     isFree?: unknown;
+    price?: unknown;
 }
 
 export interface UnpaidRecordInput extends PaymentRecordLike {
@@ -31,6 +33,8 @@ export interface UnpaidVideoItem {
     /** Satış bir aracı üzerinden yapıldıysa ödeme ondan alınır. */
     brokerId: string | null;
     brokerName: string | null;
+    /** Atamanın dolar fiyatı (`assignments.price`); girilmemişse `null`. */
+    price: number | null;
 }
 
 export interface UnpaidVideoGroup {
@@ -38,6 +42,17 @@ export interface UnpaidVideoGroup {
     youtuberId: string;
     youtuberName: string;
     items: UnpaidVideoItem[];
+    /** Fiyatı girilmiş ödenmemiş videoların toplamı (dolar). */
+    totalAmount: number;
+    /** Fiyatı girilmemiş ödenmemiş video sayısı; toplam bunlar kadar eksiktir. */
+    unpricedCount: number;
+}
+
+export interface UnpaidVideoTotals {
+    videoCount: number;
+    youtuberCount: number;
+    totalAmount: number;
+    unpricedCount: number;
 }
 
 function asText(value: unknown): string {
@@ -79,6 +94,8 @@ export function buildUnpaidVideoGroups(
                 youtuberId,
                 youtuberName: youtuberNames.get(youtuberId) || asText(assignment.name) || 'Bilinmeyen YouTuber',
                 items: [],
+                totalAmount: 0,
+                unpricedCount: 0,
             });
         }
         const brokerId = typeof assignment.brokerId === 'string' && assignment.brokerId ? assignment.brokerId : null;
@@ -90,16 +107,49 @@ export function buildUnpaidVideoGroups(
             createdAt: typeof assignment.createdAt === 'number' && Number.isFinite(assignment.createdAt) ? assignment.createdAt : null,
             brokerId,
             brokerName: brokerId ? (brokerNames.get(brokerId) || 'Bilinmeyen aracı') : null,
+            price: readAssignmentPrice(assignment.price),
         });
     }
 
     for (const group of groups.values()) {
+        let total = 0;
+        for (const item of group.items) {
+            if (item.price === null) group.unpricedCount++;
+            else total += item.price;
+        }
+        group.totalAmount = Math.round(total * 100) / 100;
         group.items.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0) || a.assignmentId.localeCompare(b.assignmentId));
     }
 
-    // Manuel beklenen ödemelerle aynı sıra: Türkçe alfabetik isim, eşitlikte kimlik.
+    // Türkçe alfabetik isim, eşitlikte kimlik.
     return Array.from(groups.values()).sort((a, b) =>
         a.youtuberName.localeCompare(b.youtuberName, 'tr', { sensitivity: 'base' }) ||
         a.youtuberKey.localeCompare(b.youtuberKey)
     );
+}
+
+export function summarizeUnpaidVideoGroups(groups: UnpaidVideoGroup[]): UnpaidVideoTotals {
+    let videoCount = 0;
+    let total = 0;
+    let unpricedCount = 0;
+    for (const group of groups) {
+        videoCount += group.items.length;
+        total += group.totalAmount;
+        unpricedCount += group.unpricedCount;
+    }
+    return { videoCount, youtuberCount: groups.length, totalAmount: Math.round(total * 100) / 100, unpricedCount };
+}
+
+/** Dolar tutarı: tam sayılar kuruşsuz, diğerleri iki ondalıkla (`$40`, `$42.50`). */
+export function formatUsd(amount: number): string {
+    return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
+}
+
+/** Grup başlığında gösterilecek, tekilleştirilmiş ve Türkçe alfabetik aracı adları. */
+export function collectBrokerNames(items: { brokerName: string | null }[]): string[] {
+    const names = new Set<string>();
+    for (const item of items) {
+        if (item.brokerName) names.add(item.brokerName);
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b, 'tr', { sensitivity: 'base' }));
 }

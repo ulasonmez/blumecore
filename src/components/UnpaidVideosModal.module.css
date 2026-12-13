@@ -89,7 +89,144 @@
     color: var(--text-secondary);
 }
 
+.itemRow {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.itemPrice {
+    flex: none;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent-green);
+}
+
 .itemNote {
+    margin-top: 3px;
+    font-size: 12px;
+    color: var(--text-secondary);
     font-style: italic;
+    overflow-wrap: anywhere;
+}
+
+.subtitleRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 6px;
+}
+
+.subtitleMuted {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.unpricedText {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent-yellow);
+}
+
+.unpricedBadge {
+    flex: none;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background-color: rgba(242, 200, 120, 0.14);
+    color: var(--accent-yellow);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* YouTuber grup başlığı */
+.groupHeader {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 2px;
+    padding: 8px 10px 10px 14px;
+    background-color: rgba(181, 228, 208, 0.12);
+}
+
+.groupHeaderExpanded {
+    border-bottom: 1px solid var(--border-color);
+}
+
+.groupNameButton {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+}
+
+.groupUserIcon {
+    flex: none;
+    color: var(--accent-primary);
+}
+
+.groupName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.groupActions {
+    display: flex;
+    align-items: center;
+    flex: none;
+}
+
+.expandButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.groupSummary {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    min-width: 0;
+    font-size: 12px;
+}
+
+.groupTotal {
+    color: var(--accent-primary);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+/* Aracı üzerinden satılan videolar: para YouTuber'dan değil aracıdan alınır. */
+.brokerBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background-color: rgba(246, 157, 162, 0.14);
+    border: 1px solid rgba(246, 157, 162, 0.35);
+    color: var(--accent-red);
+    font-size: 11px;
+    font-weight: 700;
     overflow-wrap: anywhere;
 }

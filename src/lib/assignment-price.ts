@@ -1,6 +1,6 @@
 // Video atamalarının dolar cinsinden satış fiyatı (`assignments.price`).
-// Eski atamalarda fiyat not alanına yazı olarak girildi ("40$" gibi); bu dosya o notlardan
-// fiyatı tahmin eder ve tek seferlik aktarma ekranının satırlarını üretir. Firebase'e bağımlı değildir.
+// Nottaki "40$" gibi tutarı tahmin eder; `RecordModal` bunu fiyat alanı için kısayol olarak önerir.
+// Firebase'e bağımlı değildir.
 
 const MAX_PRICE = 1_000_000;
 
@@ -89,84 +89,4 @@ export function guessPriceFromNote(note: unknown): NotePriceGuess {
 /** Önerinin forma yazılacak tutarı (birden fazla adayda boş). */
 export function suggestedAmount(guess: NotePriceGuess): number | null {
     return guess.kind === 'found' || guess.kind === 'numberOnly' ? guess.amount : null;
-}
-
-export interface PriceImportAssignmentInput {
-    id: string;
-    youtuberId?: unknown;
-    videoId?: unknown;
-    name?: unknown;
-    note?: unknown;
-    price?: unknown;
-    isFree?: unknown;
-    source?: unknown;
-    createdAt?: unknown;
-}
-
-export interface PriceImportRow {
-    assignmentId: string;
-    youtuberId: string;
-    youtuberName: string;
-    videoTitle: string;
-    note: string;
-    createdAt: number | null;
-    guess: NotePriceGuess;
-}
-
-export interface PriceImportOverview {
-    rows: PriceImportRow[];
-    /** Zaten geçerli fiyatı olan atama sayısı. */
-    alreadyPriced: number;
-    /** Ücretsiz işaretlenmiş atama sayısı. */
-    free: number;
-    counts: Record<NotePriceGuess['kind'], number>;
-}
-
-/**
- * Fiyatı olmayan satış atamalarını (mod kaynaklılar hariç) önerileriyle listeler.
- * Sıra: YouTuber adı (Türkçe alfabetik), sonra en yeni atama.
- */
-export function buildPriceImportOverview(
-    assignments: PriceImportAssignmentInput[],
-    videos: { id: string; title?: unknown }[],
-    youtubers: { id: string; name: string }[],
-): PriceImportOverview {
-    const videoTitles = new Map(videos.map(video => [video.id, typeof video.title === 'string' && video.title ? video.title : 'İsimsiz Video']));
-    const youtuberNames = new Map(youtubers.map(youtuber => [youtuber.id, youtuber.name]));
-    const counts: PriceImportOverview['counts'] = { found: 0, multiple: 0, numberOnly: 0, otherCurrency: 0, none: 0 };
-    const rows: PriceImportRow[] = [];
-    let alreadyPriced = 0;
-    let free = 0;
-
-    for (const assignment of assignments) {
-        if (assignment.source === 'mods') continue;
-        if (isFreeAssignment(assignment)) {
-            free++;
-            continue;
-        }
-        if (readAssignmentPrice(assignment.price) !== null) {
-            alreadyPriced++;
-            continue;
-        }
-        const youtuberId = typeof assignment.youtuberId === 'string' ? assignment.youtuberId : '';
-        const videoId = typeof assignment.videoId === 'string' ? assignment.videoId : '';
-        const guess = guessPriceFromNote(assignment.note);
-        counts[guess.kind]++;
-        rows.push({
-            assignmentId: assignment.id,
-            youtuberId,
-            youtuberName: youtuberNames.get(youtuberId) || (typeof assignment.name === 'string' && assignment.name) || 'Bilinmeyen YouTuber',
-            videoTitle: videoTitles.get(videoId) || 'Bilinmeyen video',
-            note: typeof assignment.note === 'string' ? assignment.note.trim() : '',
-            createdAt: typeof assignment.createdAt === 'number' && Number.isFinite(assignment.createdAt) ? assignment.createdAt : null,
-            guess,
-        });
-    }
-
-    rows.sort((a, b) =>
-        a.youtuberName.localeCompare(b.youtuberName, 'tr', { sensitivity: 'base' }) ||
-        (b.createdAt ?? 0) - (a.createdAt ?? 0) ||
-        a.assignmentId.localeCompare(b.assignmentId)
-    );
-    return { rows, alreadyPriced, free, counts };
 }

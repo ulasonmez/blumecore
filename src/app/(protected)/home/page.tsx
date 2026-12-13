@@ -7,7 +7,7 @@ import {
     Plus, Link as LinkIcon, Send, Settings
 } from 'lucide-react';
 import styles from './Home.module.css';
-import PendingPaymentsModal from '@/components/PendingPaymentsModal';
+import UnpaidVideosModal from '@/components/UnpaidVideosModal';
 import StatusesModal from '@/components/StatusesModal';
 import DiscordExport from '@/components/DiscordExport';
 import { buildFollowUpDiscordCategories } from '@/lib/discord-contacts';
@@ -674,11 +674,14 @@ export default function HomePage() {
                 followUps={followUps}
             />
 
-            {/* Pending Payments Modal */}
-            <PendingPaymentsModal
-                isOpen={isPendingOpen}
-                onClose={() => setIsPendingOpen(false)}
-            />
+            {/* Beklenen Ödemeler: otomatik ödenmemiş video listesi (YouTubers sayfasıyla aynı pencere) */}
+            {isPendingOpen && (
+                <UnpaidVideosModal
+                    isOpen
+                    onClose={() => setIsPendingOpen(false)}
+                    youtubers={youtubers}
+                />
+            )}
         </div>
     );
 

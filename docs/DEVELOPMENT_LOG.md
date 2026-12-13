@@ -1,5 +1,20 @@
 # BlumeCore — Geliştirme kaydı
 
+## 2026-12-14 — Beklenen Ödemeler tamamen otomatik; fiyat aktarma ekranı kaldırıldı
+
+- **Neden:** Sahip manuel `pendingPayments` kayıtlarını otomatik ödenmemiş video listesiyle eşleştirdi (48 manuel kayıt $2.996; 66 ödenmemiş video $3.422) ve otomatik listenin esas alınmasını istedi. Planın 3. adımı.
+- **Değişiklik:** Follow Ups → Beklenen Ödemeler artık YouTubers sayfasıyla aynı `UnpaidVideosModal`'ı açıyor; manuel ekleme/düzenleme/silme formu ve `pendingPayments` dinleyicisi kaldırıldı. `buildUnpaidVideoGroups` satırlara `price`, gruplara `totalAmount` ve `unpricedCount` ekliyor; `summarizeUnpaidVideoGroups`, `formatUsd` ve `collectBrokerNames` `src/lib/unpaid-videos.ts` içinde. Pencere başlığı toplam tutarı, video/YouTuber sayısını ve fiyatsız video sayısını; grup başlığı “N video ödenmedi”, tutar ve aracıları; satırlar fiyatı gösteriyor. `onOpenYoutuber` opsiyonel (yalnızca YouTubers sayfasında). Silinen dosyalar: `src/components/PendingPaymentsModal.tsx`, `src/components/PendingPaymentsModal.module.css`, `src/lib/pending-payments.ts`, `tests/pending-payments.test.ts`; grup stilleri `UnpaidVideosModal.module.css`'e taşındı. Proje haritası güncellendi.
+- **Sonraki istek (aynı gün):** Sahip Beklenen Ödemeler'in yalnızca Follow Ups'ta kalmasını istedi; YouTubers (`src/app/(protected)/catalog/page.tsx`) başlığındaki düğme ve modal kaldırıldı, `UnpaidVideosModal`'dan kullanılmayan `onOpenYoutuber`/detay düğmesi çıkarıldı. Fiyatlar girildiği için Ayarlar → Veri kartı ve `AssignmentPriceImportModal` (`.tsx`, `.module.css`) silindi; `buildPriceImportOverview` ve testleri kaldırıldı, `.settingHint` stili silindi. `guessPriceFromNote`/`suggestedAmount` `RecordModal` kısayolu için duruyor. Önceki kayıttaki 0 fiyatsız atama sayımı (2026-12-13, canlı Firestore salt okunur) ekranın gereksizliğine dayanak; bu oturumda yeniden sayılmadı.
+- **Veri:** `pendingPayments` koleksiyonundaki eski belgeler silinmedi; uygulama artık okumuyor. Silinmeleri istenirse ayrı ve onaylı bir işlem olmalı.
+- **Doğrulama:** `npx tsc --noEmit --incremental false` geçti. `node --import tsx --test tests/*.test.ts`: 249 geçti, 9 emülatör testi atlandı. `npm run build` geçti. Değişen bileşen, kütüphane, Ayarlar ve YouTubers sayfası dosyalarında ESLint temiz; `home/page.tsx`'teki 10 hata/15 uyarı değişiklikten önce de vardı. Tarayıcıda veya canlı Firestore'da denenmedi; commit/push yapılmadı.
+- **Kalan:** Kısmi ödenen videoların kalan tutarı izlenmiyor.
+
+## 2026-12-13 — Fiyat aktarmada kopuk video bağlantıları
+
+- **Sorun:** Katalog kaydı silinen eski video atamaları Takvimde görünmüyordu, ancak fiyat aktarma ekranında “Bilinmeyen video” olarak listelenip sayaçlara giriyordu.
+- **Değişiklik:** `buildPriceImportOverview` (`src/lib/assignment-price.ts`) satırları ve sayaçları katalogda karşılığı bulunan video atamalarıyla sınırlandırıyor. Başlıksız katalog kayıtları “İsimsiz Video” olarak gösteriliyor. Proje haritası güncellendi; veri değişikliği gerekmiyor.
+- **Doğrulama:** `tests/assignment-price.test.ts` eski davranışı yakaladı ve düzeltmeden sonra altı test geçti. `node --import tsx --test tests/*.test.ts`: 253 geçti, 9 emülatör testi atlandı. `npm run build` (TypeScript dahil) ve değişen kaynak dosyada ESLint geçti. Düzeltilen filtre canlı Firestore verisine salt okunur uygulandığında 0 fiyatsız, 233 fiyatlı, 3 ücretsiz atama saydı; Parkillerz’in MilkAnyMob fiyatı $60 olarak doğrulandı. Düzeltme canlı siteye yayımlanmadı.
+
 ## 2026-12-13 — Bedava verilen atamalar için “Ücretsiz” işareti
 
 - **Neden:** Fiyat aktarma sonrası 59 atama fiyatsız kaldı; bir kısmı YouTuber'lara bedava verilen modlar. Sahip bunları ekrandan kaldırmak istedi. Atamayı silmek o atamadan gelen mod erişimini geri alıp README izin listesinden UUID çıkarabileceği için sahiple “Ücretsiz” işaretlemede karar kılındı.

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-    buildPriceImportOverview,
     guessPriceFromNote,
     isFreeAssignment,
     parsePriceInput,
@@ -46,38 +45,8 @@ test('kayıtlı fiyat ve form girdisi doğrulanır', () => {
     assert.equal(parsePriceInput('-5'), 'invalid');
 });
 
-test('aktarma listesi fiyatsız satış atamalarını sıralı verir', () => {
-    const overview = buildPriceImportOverview(
-        [
-            { id: 'a1', youtuberId: 'y2', videoId: 'v1', note: '40$', createdAt: 1 },
-            { id: 'a2', youtuberId: 'y1', videoId: 'v2', note: 'bilinmiyor', createdAt: 5 },
-            { id: 'a3', youtuberId: 'y1', videoId: 'v1', note: '50$', createdAt: 9 },
-            { id: 'a4', youtuberId: 'y1', videoId: 'v1', note: '50$', price: 50 },
-            { id: 'a5', youtuberId: 'y1', videoId: 'v1', note: '10$', source: 'mods' },
-            { id: 'a6', youtuberId: 'gone', name: 'Eski', videoId: 'x', note: '' },
-        ],
-        [{ id: 'v1', title: 'İnek' }, { id: 'v2', title: 'Zombi' }],
-        [{ id: 'y1', name: 'Çağrı' }, { id: 'y2', name: 'Ali' }],
-    );
-    assert.equal(overview.alreadyPriced, 1);
-    assert.deepEqual(overview.rows.map(row => row.assignmentId), ['a1', 'a3', 'a2', 'a6']);
-    assert.deepEqual(overview.counts, { found: 2, multiple: 0, numberOnly: 0, otherCurrency: 0, none: 2 });
-    assert.equal(overview.rows[3].youtuberName, 'Eski');
-    assert.equal(overview.rows[3].videoTitle, 'Bilinmeyen video');
-});
-
-test('ücretsiz atamalar aktarma listesine girmez ve ayrıca sayılır', () => {
-    const overview = buildPriceImportOverview(
-        [
-            { id: 'a1', youtuberId: 'y1', videoId: 'v1', note: '', isFree: true },
-            { id: 'a2', youtuberId: 'y1', videoId: 'v1', note: '' },
-            { id: 'a3', youtuberId: 'y1', videoId: 'v1', note: '', isFree: 'true' },
-        ],
-        [{ id: 'v1', title: 'İnek' }],
-        [{ id: 'y1', name: 'Ali' }],
-    );
-    assert.equal(overview.free, 1);
-    assert.deepEqual(overview.rows.map(row => row.assignmentId), ['a2', 'a3']);
+test('ücretsiz işareti yalnızca true değerinde geçerlidir', () => {
     assert.equal(isFreeAssignment({ isFree: true }), true);
+    assert.equal(isFreeAssignment({ isFree: 'true' }), false);
     assert.equal(isFreeAssignment({}), false);
 });

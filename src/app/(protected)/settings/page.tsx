@@ -4,8 +4,7 @@ import { authenticatedFetch } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { auth } from '@/lib/firebase';
 import { signOut } from 'firebase/auth';
-import { LogOut, DollarSign } from 'lucide-react';
-import AssignmentPriceImportModal from '@/components/AssignmentPriceImportModal';
+import { LogOut } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
 import { useState } from 'react';
 import { db } from '@/lib/firebase';
@@ -19,7 +18,6 @@ export default function SettingsPage() {
     const [saveError, setSaveError] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
     const [logoutError, setLogoutError] = useState(false);
-    const [isPriceImportOpen, setIsPriceImportOpen] = useState(false);
 
     const handleIncomeVisibilityChange = async () => {
         if (!user || incomeSettingLoading || incomeSettingError || savingIncomeSetting) return;
@@ -105,20 +103,6 @@ export default function SettingsPage() {
                 </label>
                 {(incomeSettingError || saveError) && <p role="alert" className={styles.settingError}>Gelir görünürlüğü ayarı kaydedilemedi veya yüklenemedi.</p>}
             </div>
-
-            <div className="card" style={{ marginBottom: '24px' }}>
-                <p className={styles.sectionTitle}>VERİ</p>
-                <p className={styles.settingHint}>
-                    Eski video atamalarında fiyat açıklamaya yazılmıştı (ör. “40$”). Önizleyip onayladığınız fiyatları atamaların fiyat alanına aktarır.
-                </p>
-                <button className={`btn-secondary ${styles.actionButton}`} onClick={() => setIsPriceImportOpen(true)}>
-                    <DollarSign size={16} style={{ marginRight: '8px', display: 'inline-block', verticalAlign: 'middle' }} />
-                    <span>Video fiyatlarını notlardan aktar</span>
-                </button>
-            </div>
-
-            {/* Yalnızca açıkken mount edilir; kapanınca dinleyiciler ve seçimler sıfırlanır. */}
-            {isPriceImportOpen && <AssignmentPriceImportModal isOpen onClose={() => setIsPriceImportOpen(false)} />}
 
             <div className="card">
                 <p className={styles.sectionTitle}>HAKKINDA</p>

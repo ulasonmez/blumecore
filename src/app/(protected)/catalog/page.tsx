@@ -1,12 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Trash2, Calendar as CalendarIcon, Link as LinkIcon, Search, X, Clock, Sparkles } from 'lucide-react';
+import { Trash2, Calendar as CalendarIcon, Link as LinkIcon, Search, X, Sparkles } from 'lucide-react';
 import styles from './Catalog.module.css';
 import CalendarModal from '@/components/CalendarModal';
 import GroupModal from '@/components/GroupModal';
 import DiscordExport from '@/components/DiscordExport';
-import UnpaidVideosModal from '@/components/UnpaidVideosModal';
 import CustomerVideoSuggestionsModal from '@/components/CustomerVideoSuggestionsModal';
 import { hasCustomerVideoUrl, readSuggestion } from '@/lib/customer-video-sync';
 import { db } from '@/lib/firebase';
@@ -45,7 +44,6 @@ export default function CatalogPage() {
     const [selectedItem, setSelectedItem] = useState<{ id: string, name: string, channelUrl?: string, secondChannelUrl?: string } | null>(null);
 
     const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
-    const [isUnpaidOpen, setIsUnpaidOpen] = useState(false);
     const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
     const [suggestionCount, setSuggestionCount] = useState(0);
 
@@ -154,9 +152,6 @@ export default function CatalogPage() {
                 </div>
                 <div className={styles.headerActions}>
                     <DiscordExport contacts={filteredItems} />
-                    <button type="button" className={styles.unpaidBtn} onClick={() => setIsUnpaidOpen(true)}>
-                        <Clock size={14} /> Beklenen Ödemeler
-                    </button>
                     <button type="button" className={styles.unpaidBtn} onClick={() => setIsSuggestionsOpen(true)}>
                         <Sparkles size={14} /> Onay Bekleyen Videolar{suggestionCount > 0 ? ` (${suggestionCount})` : ''}
                     </button>
@@ -293,19 +288,6 @@ export default function CatalogPage() {
                     secondChannelUrl={liveSelectedItem ? liveSelectedItem.secondChannelUrl : selectedItem.secondChannelUrl}
                 />
             )}
-
-            {/* Yalnızca açıkken mount edilir; kapanınca dinleyiciler ve açık/kapalı grup durumu sıfırlanır. */}
-            {isUnpaidOpen && <UnpaidVideosModal
-                isOpen={isUnpaidOpen}
-                onClose={() => setIsUnpaidOpen(false)}
-                youtubers={items}
-                onOpenYoutuber={(youtuberId) => {
-                    const target = items.find(item => item.id === youtuberId);
-                    if (!target) return;
-                    setIsUnpaidOpen(false);
-                    setSelectedItem(target);
-                }}
-            />}
 
             {isSuggestionsOpen && <CustomerVideoSuggestionsModal
                 onClose={() => setIsSuggestionsOpen(false)}
