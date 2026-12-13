@@ -7,7 +7,7 @@ import { format } from 'date-fns';
 import { tr } from 'date-fns/locale';
 import styles from './CalendarModal.module.css';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, updateDoc, deleteField } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
 import MinecraftPlayersTab from './MinecraftPlayersTab';
 import DiscordContactEditor from './DiscordContactEditor';
@@ -16,7 +16,7 @@ import YoutuberNameEditor from './YoutuberNameEditor';
 import CustomerVideoLink from './CustomerVideoLink';
 import RecordModal, { type RecordEditData } from './RecordModal';
 import { FreeAssignmentBadge, PaymentStatusBadge } from './PaymentVideoLinks';
-import { isFreeAssignment, readAssignmentPrice } from '@/lib/assignment-price';
+import { isFreeAssignment, parsePriceInput, readAssignmentPrice } from '@/lib/assignment-price';
 import {
     buildVideoPaymentMap,
     getVideoPaymentStatus,
@@ -81,7 +81,8 @@ export default function CalendarModal({
     const [videos, setVideos] = useState<VideoData[]>([]);
     const [activeTab, setActiveTab] = useState<'money' | 'videos' | 'players'>('money');
     const [editRecord, setEditRecord] = useState<RecordData | null>(null);
-    const [noteEdit, setNoteEdit] = useState<{ assignmentId: string; draft: string } | null>(null);
+    // Videolar sekmesindeki düzenleme: not ve (ücretsiz değilse) fiyat birlikte düzenlenir.
+    const [noteEdit, setNoteEdit] = useState<{ assignmentId: string; draft: string; priceDraft: string; isFree: boolean } | null>(null);
     const [noteSaving, setNoteSaving] = useState(false);
     const [noteError, setNoteError] = useState('');
 
@@ -170,13 +171,22 @@ export default function CalendarModal({
     const saveNote = async (event: React.FormEvent) => {
         event.preventDefault();
         if (!noteEdit) return;
+        const parsedPrice = noteEdit.isFree ? null : parsePriceInput(noteEdit.priceDraft);
+        if (parsedPrice === 'invalid') {
+            setNoteError('Fiyat 0\'dan büyük bir sayı olmalı (ör. 40 veya 40.5).');
+            return;
+        }
         setNoteSaving(true);
         setNoteError('');
         try {
-            await updateDoc(doc(db, 'assignments', noteEdit.assignmentId), { note: noteEdit.draft.trim() });
+            await updateDoc(doc(db, 'assignments', noteEdit.assignmentId), {
+                note: noteEdit.draft.trim(),
+                // Ücretsiz atamanın fiyatına dokunulmaz; boş fiyat alanı kaldırır.
+                ...(noteEdit.isFree ? {} : { price: parsedPrice ?? deleteField() }),
+            });
             setNoteEdit(null);
         } catch {
-            setNoteError('Not kaydedilemedi. Lütfen tekrar deneyin.');
+            setNoteError('Değişiklik kaydedilemedi. Lütfen tekrar deneyin.');
         } finally {
             setNoteSaving(false);
         }
@@ -380,7 +390,16 @@ export default function CalendarModal({
                                                             {format(new Date(assignment.createdAt), 'd MMM yyyy', { locale: tr })}
                                                         </span>
                                                     )}
-                                                    <button type="button" aria-label="Notu düzenle" title="Notu düzenle" style={editButtonStyle} onClick={() => { setNoteError(''); setNoteEdit({ assignmentId: assignment.id, draft: assignment.note || '' }); }} disabled={noteSaving}>
+                                                    <button type="button" aria-label="Notu ve fiyatı düzenle" title="Notu ve fiyatı düzenle" style={editButtonStyle} onClick={() => {
+                                                        setNoteError('');
+                                                        const currentPrice = readAssignmentPrice(assignment.price);
+                                                        setNoteEdit({
+                                                            assignmentId: assignment.id,
+                                                            draft: assignment.note || '',
+                                                            priceDraft: currentPrice === null ? '' : String(currentPrice),
+                                                            isFree: isFreeAssignment(assignment),
+                                                        });
+                                                    }} disabled={noteSaving}>
                                                         <Edit2 size={14} />
                                                     </button>
                                                 </div>
@@ -400,14 +419,30 @@ export default function CalendarModal({
                                             )}
                                             {isEditingNote ? (
                                                 <form className={styles.noteEditor} onSubmit={saveNote}>
+                                                    <label htmlFor={`price-${assignment.id}`}>Fiyat ($)</label>
+                                                    {noteEdit.isFree ? (
+                                                        <p className={styles.priceHint}>Ücretsiz atama; fiyat girilmez.</p>
+                                                    ) : (
+                                                        <input
+                                                            id={`price-${assignment.id}`}
+                                                            className={styles.priceInput}
+                                                            type="text"
+                                                            inputMode="decimal"
+                                                            placeholder="ör. 40"
+                                                            value={noteEdit.priceDraft}
+                                                            onChange={(e) => setNoteEdit({ ...noteEdit, priceDraft: e.target.value })}
+                                                            disabled={noteSaving}
+                                                            autoFocus
+                                                        />
+                                                    )}
                                                     <label htmlFor={`note-${assignment.id}`}>Not</label>
                                                     <textarea
                                                         id={`note-${assignment.id}`}
                                                         rows={2}
                                                         value={noteEdit.draft}
-                                                        onChange={(e) => setNoteEdit({ assignmentId: assignment.id, draft: e.target.value })}
+                                                        onChange={(e) => setNoteEdit({ ...noteEdit, draft: e.target.value })}
                                                         disabled={noteSaving}
-                                                        autoFocus
+                                                        autoFocus={noteEdit.isFree}
                                                     />
                                                     <div className={styles.noteActions}>
                                                         <button className="btn-primary" type="submit" disabled={noteSaving}>{noteSaving ? 'Kaydediliyor…' : 'Kaydet'}</button>

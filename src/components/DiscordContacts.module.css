@@ -43,7 +43,13 @@
 .expandCategory svg { flex-shrink: 0; }
 .categoryGroup small { display: block; font-size: 11px; color: var(--text-secondary); margin-top: 4px; overflow-wrap: anywhere; }
 .contactList { padding: 0 0 8px 12px; }
-.contactOption { display: flex; align-items: center; gap: 10px; padding: 10px 4px; min-height: 44px; font-size: 13px; cursor: pointer; }
+.contactRow { display: flex; align-items: center; gap: 8px; }
+.contactOption { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 10px 4px; min-height: 44px; font-size: 13px; cursor: pointer; }
+.excludedTag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 8px; background-color: rgba(246, 157, 162, 0.14); color: var(--accent-red); font-size: 10px; font-style: normal; font-weight: 700; vertical-align: middle; }
+.exclusionButton, .exclusionButtonActive { flex: none; min-height: 32px; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.exclusionButton { border: 1px solid var(--border-color); color: var(--text-secondary); }
+.exclusionButtonActive { border: 1px solid rgba(246, 157, 162, 0.45); color: var(--accent-red); }
+.exclusionButton:disabled, .exclusionButtonActive:disabled { opacity: 0.5; cursor: wait; }
 .contactOption span { min-width: 0; overflow-wrap: anywhere; }
 .contactOption:has(input:disabled) { opacity: 0.6; cursor: default; }
 .checkbox { appearance: auto; -webkit-appearance: checkbox; box-sizing: border-box; width: 18px; height: 18px; min-width: 18px; min-height: 18px; flex: 0 0 18px; margin: 0; padding: 0; border-radius: 3px; accent-color: var(--action-green); cursor: pointer; }

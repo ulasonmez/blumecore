@@ -2,7 +2,16 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Copy, Download, X, ChevronDown, ChevronUp } from 'lucide-react';
-import { buildSelectedDiscordExport, type DiscordContact, type DiscordExportCategory } from '@/lib/discord-contacts';
+import { deleteField, doc, updateDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import {
+    buildSelectedDiscordExport,
+    defaultDiscordSelection,
+    hasDiscordId,
+    isDiscordExportExcluded,
+    type DiscordContact,
+    type DiscordExportCategory,
+} from '@/lib/discord-contacts';
 import styles from './DiscordContacts.module.css';
 
 interface DiscordExportProps {
@@ -26,8 +35,11 @@ function ExportDialog({ contacts, categories, categoryLabel = 'Kategorileri seç
     const textarea = useRef<HTMLTextAreaElement>(null);
     const [message, setMessage] = useState('');
     const allContacts = categories ? categories.flatMap(category => category.contacts) : contacts;
-    const [selectedIds, setSelectedIds] = useState(() => [...new Set(allContacts.filter(contact => contact.discordId?.trim()).map(contact => contact.id))]);
+    // Kalıcı hariç tutulanlar (`discordExportExcluded`) hiçbir zaman otomatik işaretlenmez.
+    const [selectedIds, setSelectedIds] = useState(() => defaultDiscordSelection(allContacts));
     const [expandedNames, setExpandedNames] = useState<string[]>([]);
+    const [savingExclusionId, setSavingExclusionId] = useState<string | null>(null);
+    const excludedCount = new Set(allContacts.filter(contact => hasDiscordId(contact) && isDiscordExportExcluded(contact)).map(contact => contact.id)).size;
     const content = buildSelectedDiscordExport(allContacts, selectedIds);
     function updateSelection(ids: string[]) {
         setSelectedIds([...new Set(ids)]);
@@ -35,6 +47,20 @@ function ExportDialog({ contacts, categories, categoryLabel = 'Kategorileri seç
     }
     const count = content ? content.split('\n').length : 0;
     useEffect(() => { dialog.current?.showModal(); }, []);
+
+    async function toggleExclusion(contact: DiscordContact) {
+        const exclude = !isDiscordExportExcluded(contact);
+        setSavingExclusionId(contact.id);
+        setMessage('');
+        try {
+            await updateDoc(doc(db, 'youtubers', contact.id), { discordExportExcluded: exclude ? true : deleteField() });
+            if (exclude) setSelectedIds(ids => ids.filter(id => id !== contact.id));
+        } catch {
+            setMessage('Gönderme listesi kaydedilemedi. Lütfen tekrar deneyin.');
+        } finally {
+            setSavingExclusionId(null);
+        }
+    }
 
     async function copy() {
         try {
@@ -60,36 +86,54 @@ function ExportDialog({ contacts, categories, categoryLabel = 'Kategorileri seç
                     <fieldset className={styles.categoryFieldset}>
                         <legend>{categoryLabel}</legend>
                         <div className={styles.selectionActions}>
-                            <button type="button" onClick={() => updateSelection(allContacts.filter(contact => contact.discordId?.trim()).map(contact => contact.id))}>Tümünü seç</button>
+                            <button type="button" onClick={() => updateSelection(defaultDiscordSelection(allContacts))}>Tümünü seç</button>
                             <button type="button" onClick={() => updateSelection([])}>Seçimi temizle</button>
                         </div>
                         <div className={styles.categoryList}>
                             {categories.map((category, index) => {
                                 const categoryContacts = [...new Map(category.contacts.map(contact => [contact.id, contact])).values()];
-                                const eligible = categoryContacts.filter(contact => contact.discordId?.trim());
-                                const selectedCount = eligible.filter(contact => selectedIds.includes(contact.id)).length;
+                                const withDiscord = categoryContacts.filter(hasDiscordId);
+                                // Ülke kutusu kalıcı hariç tutulanları işaretlemez; kaldırırken herkesi kaldırır.
+                                const bulk = withDiscord.filter(contact => !isDiscordExportExcluded(contact));
+                                const selectedCount = withDiscord.filter(contact => selectedIds.includes(contact.id)).length;
+                                const categoryExcluded = withDiscord.length - bulk.length;
+                                const allBulkSelected = bulk.length > 0 && bulk.every(contact => selectedIds.includes(contact.id));
                                 const expanded = expandedNames.includes(category.name);
                                 return (
                                     <div key={category.name} className={styles.categoryGroup}>
                                         <div className={styles.categoryHeader}>
-                                            <SelectionCheckbox label={`${category.name}: tüm kişileri seç`} checked={eligible.length > 0 && selectedCount === eligible.length}
-                                                mixed={selectedCount > 0 && selectedCount < eligible.length} disabled={eligible.length === 0}
+                                            <SelectionCheckbox label={`${category.name}: tüm kişileri seç`} checked={allBulkSelected}
+                                                mixed={selectedCount > 0 && !allBulkSelected} disabled={withDiscord.length === 0}
                                                 onChange={checked => updateSelection(checked
-                                                    ? [...selectedIds, ...eligible.map(contact => contact.id)]
-                                                    : selectedIds.filter(id => !eligible.some(contact => contact.id === id)))} />
+                                                    ? [...selectedIds, ...bulk.map(contact => contact.id)]
+                                                    : selectedIds.filter(id => !withDiscord.some(contact => contact.id === id)))} />
                                             <button type="button" className={styles.expandCategory} aria-expanded={expanded} aria-controls={`discord-category-${index}`}
                                                 onClick={() => setExpandedNames(expanded ? expandedNames.filter(name => name !== category.name) : [...expandedNames, category.name])}>
-                                                <span>{category.name}<small>{selectedCount} / {eligible.length} seçili</small></span>
+                                                <span>{category.name}<small>{selectedCount} / {withDiscord.length} seçili{categoryExcluded > 0 ? ` · ${categoryExcluded} gönderilmeyecek` : ''}</small></span>
                                                 {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                                             </button>
                                         </div>
                                         {expanded && <div id={`discord-category-${index}`} className={styles.contactList}>
-                                            {categoryContacts.map(contact => <label key={contact.id} className={styles.contactOption}>
-                                                <input type="checkbox" className={styles.checkbox} disabled={!contact.discordId?.trim()}
-                                                    checked={!!contact.discordId?.trim() && selectedIds.includes(contact.id)}
-                                                    onChange={event => updateSelection(event.target.checked ? [...selectedIds, contact.id] : selectedIds.filter(id => id !== contact.id))} />
-                                                <span>{contact.name}<small>{contact.discordId || 'Discord ID eklenmedi'}</small></span>
-                                            </label>)}
+                                            {categoryContacts.map(contact => {
+                                                const excluded = isDiscordExportExcluded(contact);
+                                                return <div key={contact.id} className={styles.contactRow}>
+                                                    <label className={styles.contactOption}>
+                                                        <input type="checkbox" className={styles.checkbox} disabled={!hasDiscordId(contact)}
+                                                            checked={hasDiscordId(contact) && selectedIds.includes(contact.id)}
+                                                            onChange={event => updateSelection(event.target.checked ? [...selectedIds, contact.id] : selectedIds.filter(id => id !== contact.id))} />
+                                                        <span>
+                                                            {contact.name}
+                                                            {excluded && <em className={styles.excludedTag}>Gönderilmeyecek</em>}
+                                                            <small>{contact.discordId || 'Discord ID eklenmedi'}</small>
+                                                        </span>
+                                                    </label>
+                                                    {hasDiscordId(contact) && <button type="button" className={excluded ? styles.exclusionButtonActive : styles.exclusionButton}
+                                                        onClick={() => { void toggleExclusion(contact); }} disabled={savingExclusionId !== null}
+                                                        title={excluded ? 'Kalıcı gönderme listesinden çıkar' : 'Kalıcı gönderme listesine ekle: export açıldığında hep işaretsiz gelir'}>
+                                                        {savingExclusionId === contact.id ? '…' : excluded ? 'Listeden çıkar' : 'Gönderme'}
+                                                    </button>}
+                                                </div>;
+                                            })}
                                             {categoryContacts.length === 0 && <p className={styles.hint}>Bu kategoride YouTuber yok.</p>}
                                         </div>}
                                     </div>
@@ -99,7 +143,7 @@ function ExportDialog({ contacts, categories, categoryLabel = 'Kategorileri seç
                         {categories.length === 0 && <p className={styles.hint}>Gösterilecek kategori yok.</p>}
                     </fieldset>
                 )}
-                <p className={styles.hint}>{categories ? 'Seçili kişilerde ve mevcut aramada' : 'Mevcut arama ve filtrelerde'} Discord ID’si bulunan {count} YouTuber. Her kişi bir kez listelenir.</p>
+                <p className={styles.hint}>{categories ? 'Seçili kişilerde ve mevcut aramada' : 'Mevcut arama ve filtrelerde'} Discord ID’si bulunan {count} YouTuber. Her kişi bir kez listelenir.{excludedCount > 0 ? ` Kalıcı gönderme listesindeki ${excludedCount} kişi ${categories ? 'işaretsiz gelir' : 'listeye alınmadı'}.` : ''}</p>
                 <textarea ref={textarea} aria-label="Kopyalanabilir Discord listesi" readOnly value={content}
                     placeholder={categories && selectedIds.length === 0 ? "Metni oluşturmak için bir YouTuber seçin." : "Bu listede Discord ID’si eklenmiş YouTuber yok."} className={styles.exportText} />
                 </div>

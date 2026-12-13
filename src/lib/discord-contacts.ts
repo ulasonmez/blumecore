@@ -4,6 +4,21 @@ export interface DiscordContact {
     id: string;
     name: string;
     discordId?: string | null;
+    /** Kalıcı "gönderme" listesi (`youtubers.discordExportExcluded`): export penceresinde hep işaretsiz gelir. */
+    discordExportExcluded?: unknown;
+}
+
+export function hasDiscordId(contact: DiscordContact): boolean {
+    return !!contact.discordId?.trim();
+}
+
+export function isDiscordExportExcluded(contact: DiscordContact): boolean {
+    return contact.discordExportExcluded === true;
+}
+
+/** Varsayılan ve toplu seçimde işaretlenecek kişiler: Discord ID'si olan ve kalıcı hariç tutulmayanlar. */
+export function defaultDiscordSelection(contacts: DiscordContact[]): string[] {
+    return [...new Set(contacts.filter(contact => hasDiscordId(contact) && !isDiscordExportExcluded(contact)).map(contact => contact.id))];
 }
 
 export function buildDiscordExport(contacts: DiscordContact[]): string {
@@ -62,8 +77,7 @@ export function buildFollowUpDiscordCategories(
         categories.set(name, categoryContacts);
     }
 
-    const hasDiscord = (contact: DiscordContact) => !!contact.discordId?.trim();
-    return [...categories].filter(([, countryContacts]) => countryContacts.some(hasDiscord)).sort(([a], [b]) => {
+    return [...categories].filter(([, countryContacts]) => countryContacts.some(hasDiscordId)).sort(([a], [b]) => {
         if (a === b) return 0;
         if (a === unknownCountry) return 1;
         if (b === unknownCountry) return -1;

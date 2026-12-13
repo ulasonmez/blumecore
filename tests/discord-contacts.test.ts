@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildDiscordExport, buildFollowUpDiscordCategories, buildSelectedDiscordExport } from '../src/lib/discord-contacts';
+import { buildDiscordExport, buildFollowUpDiscordCategories, buildSelectedDiscordExport, defaultDiscordSelection, hasDiscordId, isDiscordExportExcluded } from '../src/lib/discord-contacts';
 
 test('Discord export excludes empty IDs, deduplicates YouTubers and preserves long IDs as text', () => {
     const contact = { id: '1', name: 'Alpha', discordId: ' 1234567890123456789 ' };
@@ -123,4 +123,18 @@ test('Follow-up export hides countries where nobody has a Discord ID', () => {
     assert.deepEqual(categories.map(category => [category.name, category.contacts.map(contact => contact.id)]), [
         ['Almanya', ['de1', 'de2']],
     ]);
+});
+
+test('Permanently excluded people stay unselected by default but remain selectable', () => {
+    const contacts = [
+        { id: '1', name: 'Parkilos', discordId: 'parkilos', discordExportExcluded: true },
+        { id: '2', name: 'Active', discordId: 'active' },
+        { id: '3', name: 'No Discord', discordExportExcluded: true },
+        { id: '4', name: 'Legacy flag', discordId: 'legacy', discordExportExcluded: 'true' },
+    ];
+    assert.deepEqual(defaultDiscordSelection([...contacts, contacts[1]]), ['2', '4']);
+    assert.equal(buildSelectedDiscordExport(contacts, defaultDiscordSelection(contacts)), 'Active -> active\nLegacy flag -> legacy');
+    assert.equal(buildSelectedDiscordExport(contacts, ['1']), 'Parkilos -> parkilos');
+    assert.equal(isDiscordExportExcluded(contacts[0]), true);
+    assert.equal(hasDiscordId(contacts[2]), false);
 });

@@ -1,5 +1,11 @@
 # BlumeCore — Geliştirme kaydı
 
+## 2026-12-14 — Discord export kalıcı gönderme listesi; Videolar sekmesinde fiyat düzenleme
+
+- **Neden:** Sahip bazı kişilere (ör. Parkilos) her export'ta mesaj göndermek istemiyor; bu kişiler listede kalsın ama hep işaretsiz gelsin. Ayrıca YouTuber detayının Videolar sekmesindeki düzenle düğmesinin yalnızca notu değil fiyatı da düzenlemesini istedi.
+- **Değişiklik:** `src/lib/discord-contacts.ts`: `DiscordContact.discordExportExcluded`, `hasDiscordId`, `isDiscordExportExcluded`, `defaultDiscordSelection`. `src/components/DiscordExport.tsx`: varsayılan seçim ve “Tümünü seç”/ülke kutusu listedekileri işaretlemiyor; kişi satırında “Gönderme” / “Listeden çıkar” düğmesi `youtubers.discordExportExcluded` alanını yazıyor/siliyor, “Gönderilmeyecek” etiketi ve ülke başına sayı gösteriliyor (`DiscordContacts.module.css`). Katalog export'u listedekileri metne almıyor. `src/components/CalendarModal.tsx` (+ `.module.css`): Videolar sekmesindeki düzenleme formu fiyat alanı içeriyor (`parsePriceInput`, boş → `deleteField()`, ücretsiz atamada fiyat yok). Proje haritası güncellendi.
+- **Doğrulama:** `npx tsc --noEmit --incremental false` geçti. Testler: 255 geçti, 9 emülatör testi atlandı (`tests/discord-contacts.test.ts` yeni test). Değişen dosyalarda ESLint temiz, `npm run build` geçti. Tarayıcıda ve canlı Firestore'da denenmedi.
+
 ## 2026-12-14 — Discord export'unda eski müşteri ve boş ülkeler; otomatik “Ödeme bekleniyor”
 
 - **Neden:** Eski müşteri yapılan Perik Follow Ups Discord export'unda görünmeye devam ediyordu; Discord ID'si kimsede olmayan ülkeler (ör. Çekya) boş satır olarak listeleniyordu. Sahip ayrıca mod gönderilince veya ödeme alınınca bekleyen ödeme varsa takibin otomatik “Ödeme bekleniyor” aşamasına geçmesini istedi.
