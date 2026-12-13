@@ -190,8 +190,8 @@ export default function HomePage() {
     const matchingYoutuber = trimmedYoutuberQuery ? findYoutuberByName(trimmedYoutuberQuery) : undefined;
 
     const discordExportCategories = useMemo(
-        () => buildFollowUpDiscordCategories(filteredFollowUps, youtubers, groups),
-        [filteredFollowUps, youtubers, groups],
+        () => buildFollowUpDiscordCategories(filteredFollowUps, youtubers, groups, followUps),
+        [filteredFollowUps, youtubers, groups, followUps],
     );
 
     // Grouped Follow Ups when in "Tümü" filter

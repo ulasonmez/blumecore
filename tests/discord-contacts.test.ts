@@ -85,3 +85,42 @@ test('Follow-up export excludes old customers while retaining a separate active 
     assert.equal(buildDiscordExport(categories.flatMap(category => category.contacts)), 'Active -> active');
     assert.deepEqual(buildFollowUpDiscordCategories([{ youtuberId: '1', status: 'Old Customer' }], contacts, []), []);
 });
+
+test('Follow-up export hides people whose latest follow-up is an old customer, whatever the status spelling', () => {
+    const contacts = [
+        { id: 'perik', name: 'Perik', groupId: 'tr', discordId: 'perik' },
+        { id: 'back', name: 'Returned', groupId: 'tr', discordId: 'back' },
+        { id: 'tr-old', name: 'Eski', groupId: 'tr', discordId: 'eski' },
+    ];
+    const allFollowUps = [
+        // Perik: önceki aktif takip filtrede görünse de en son takip eski müşteri
+        { id: 'p1', youtuberId: 'perik', status: 'Completed', lastUpdated: 1 },
+        { id: 'p2', youtuberId: 'perik', status: 'Old Customer', lastUpdated: 5 },
+        // Eski müşteriyken tekrar aktif takip açılan kişi listelenir
+        { id: 'b1', youtuberId: 'back', status: 'Old Customer', lastUpdated: 1 },
+        { id: 'b2', youtuberId: 'back', status: 'Interested', lastUpdated: 9 },
+        { id: 't1', youtuberId: 'tr-old', status: ' eski  müşteri ', lastUpdated: 3 },
+    ];
+    const visible = allFollowUps.filter(followUp => !followUp.status.includes('Old'));
+    const categories = buildFollowUpDiscordCategories(visible, contacts, [{ id: 'tr', name: 'Türkiye' }], allFollowUps);
+    assert.deepEqual(categories.map(category => [category.name, category.contacts.map(contact => contact.id)]), [
+        ['Türkiye', ['back']],
+    ]);
+});
+
+test('Follow-up export hides countries where nobody has a Discord ID', () => {
+    const categories = buildFollowUpDiscordCategories([
+        { youtuberId: 'cz1', status: 'Waiting' },
+        { youtuberId: 'cz2', status: 'Waiting' },
+        { youtuberId: 'de1', status: 'Waiting' },
+        { youtuberId: 'de2', status: 'Waiting' },
+    ], [
+        { id: 'cz1', name: 'Çek 1', groupId: 'cz' },
+        { id: 'cz2', name: 'Çek 2', groupId: 'cz', discordId: ' ' },
+        { id: 'de1', name: 'Alman 1', groupId: 'de', discordId: 'de1' },
+        { id: 'de2', name: 'Alman 2', groupId: 'de' },
+    ], [{ id: 'cz', name: 'Çekya' }, { id: 'de', name: 'Almanya' }]);
+    assert.deepEqual(categories.map(category => [category.name, category.contacts.map(contact => contact.id)]), [
+        ['Almanya', ['de1', 'de2']],
+    ]);
+});

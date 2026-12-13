@@ -10,6 +10,7 @@ import { collection, query, where, addDoc, onSnapshot, doc, updateDoc, getDocs, 
 import { useAuth } from '@/lib/auth-context';
 import { authenticatedFetch } from '@/lib/api-client';
 import { createSearchMatcher } from '@/lib/search';
+import { syncFollowUpPaymentPending } from '@/lib/sync-follow-up-payment-status';
 import PaymentVideoPicker, { type PayableVideo } from './PaymentVideoLinks';
 import { guessPriceFromNote, isFreeAssignment, parsePriceInput, readAssignmentPrice, suggestedAmount } from '@/lib/assignment-price';
 import {
@@ -358,6 +359,16 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
                     recordData.date = initialDate;
                     recordData.createdAt = new Date();
                     await addDoc(collection(db, "records"), recordData);
+                }
+            }
+
+            // Mod gönderimi (video ataması) veya ödeme sonrası bekleyen ödeme kalıyorsa takibi
+            // "Ödeme bekleniyor" aşamasına al. Kayıt zaten yazıldığı için hata kaydı engellemez.
+            if (recordType === 'video' || recordType === 'income') {
+                try {
+                    await syncFollowUpPaymentPending(user.uid, selectedId);
+                } catch (syncError) {
+                    console.warn('Follow-up payment status sync failed:', syncError);
                 }
             }
 

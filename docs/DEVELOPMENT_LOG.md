@@ -1,5 +1,13 @@
 # BlumeCore — Geliştirme kaydı
 
+## 2026-12-14 — Discord export'unda eski müşteri ve boş ülkeler; otomatik “Ödeme bekleniyor”
+
+- **Neden:** Eski müşteri yapılan Perik Follow Ups Discord export'unda görünmeye devam ediyordu; Discord ID'si kimsede olmayan ülkeler (ör. Çekya) boş satır olarak listeleniyordu. Sahip ayrıca mod gönderilince veya ödeme alınınca bekleyen ödeme varsa takibin otomatik “Ödeme bekleniyor” aşamasına geçmesini istedi.
+- **Değişiklik:** Yeni `src/lib/follow-up-statuses.ts` aşamaları adlarından tanır (`isOldCustomerStatus`, `isPaymentPendingStatus`, `findPaymentPendingStatusName`, `latestFollowUp`, `pickFollowUpForPaymentPending`). `buildFollowUpDiscordCategories` (`src/lib/discord-contacts.ts`) eski müşteri aşamasını ad farklarına dayanıklı tanıyor; kişinin filtreden bağımsız en son takibi eski müşteriyse (`allFollowUps`, `home/page.tsx` tüm takipleri veriyor) kişiyi çıkarıyor ve Discord ID'si olan kimsenin olmadığı ülkeleri gizliyor. Yeni `src/lib/sync-follow-up-payment-status.ts` (`syncFollowUpPaymentPending`), `RecordModal` video ataması ve gelir kaydından sonra çağrılıyor. Proje haritası güncellendi.
+- **Teşhis sınırı:** Perik'in canlı takip kayıtları ve sahibin aşama adları okunamadı (canlı Firestore okuma izni verilmedi). Eski kod yalnızca tam “Old Customer” adını ve filtredeki her takibi ayrı ele alıyordu; görünme nedeni büyük olasılıkla farklı yazılmış aşama adı veya kişinin başka aktif bir takibi. Yayından sonra ekranda doğrulanmalı.
+- **Doğrulama:** `npx tsc --noEmit --incremental false` geçti. `node --import tsx --test tests/*.test.ts`: 254 geçti, 9 emülatör testi atlandı (yeni `tests/follow-up-statuses.test.ts`, `tests/discord-contacts.test.ts` ekleri). Yeni/değişen kütüphane dosyalarında ESLint temiz; `npm run build` geçti. Firestore'a otomatik aşama yazımı ve export ekranı tarayıcıda denenmedi.
+- **Kalan:** Atama veya ödeme kaydı silindiğinde kontrol çalışmıyor. Tam ödeme sonrası aşama otomatik değişmiyor.
+
 ## 2026-12-14 — Beklenen Ödemeler eski manuel görünüme döndü
 
 - **Neden:** Sahip otomatik pencerenin görünümünü beğenmedi; eski manuel listenin düzenini, verileri otomatik kalacak şekilde istedi ve “N video ödenmedi” yazısının kaldırılmasını söyledi.
