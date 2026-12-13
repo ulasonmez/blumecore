@@ -140,9 +140,9 @@ export function summarizeUnpaidVideoGroups(groups: UnpaidVideoGroup[]): UnpaidVi
     return { videoCount, youtuberCount: groups.length, totalAmount: Math.round(total * 100) / 100, unpricedCount };
 }
 
-/** Dolar tutarı: tam sayılar kuruşsuz, diğerleri iki ondalıkla (`$40`, `$42.50`). */
+/** Dolar tutarı, eski manuel listedeki gibi iki ondalıkla (`$40.00`, `$42.50`). */
 export function formatUsd(amount: number): string {
-    return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
+    return `$${amount.toFixed(2)}`;
 }
 
 /** Grup başlığında gösterilecek, tekilleştirilmiş ve Türkçe alfabetik aracı adları. */

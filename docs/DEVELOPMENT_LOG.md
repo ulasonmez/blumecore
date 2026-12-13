@@ -1,5 +1,11 @@
 # BlumeCore — Geliştirme kaydı
 
+## 2026-12-14 — Beklenen Ödemeler eski manuel görünüme döndü
+
+- **Neden:** Sahip otomatik pencerenin görünümünü beğenmedi; eski manuel listenin düzenini, verileri otomatik kalacak şekilde istedi ve “N video ödenmedi” yazısının kaldırılmasını söyledi.
+- **Değişiklik:** `UnpaidVideosModal` (`src/components/UnpaidVideosModal.tsx`, `.module.css`) eski `PendingPaymentsModal` düzenine getirildi: başlıkta yalnızca “Toplam: $X.XX” (fiyatsız video varsa sarı “· N fiyatsız”), açıklama paragrafı yok; grup başlığında “N ödeme”, “Toplam: $X.XX” ve aracılar; satırda video adı, not, yeşil tutar veya sarı “Fiyat yok”, aracı satırı. Tarih ve “N video ödenmedi” kaldırıldı. `formatUsd` her zaman iki ondalık yazıyor (`src/lib/unpaid-videos.ts`, test güncellendi). Kullanılmayan stiller (`unpaidBadge`, `itemRow`, `subtitleRow`, `subtitleMuted`, `unpricedBadge`) silindi; `paymentCount`, `itemNoPrice`, `brokerLine`, `brokerHint` eklendi. Proje haritası güncellendi.
+- **Doğrulama:** `npx tsc --noEmit --incremental false` geçti. Testler: 249 geçti, 9 emülatör testi atlandı. Değişen dosyalarda ESLint temiz, `npm run build` geçti. Tarayıcıda görsel olarak kontrol edilmedi.
+
 ## 2026-12-14 — Beklenen Ödemeler tamamen otomatik; fiyat aktarma ekranı kaldırıldı
 
 - **Neden:** Sahip manuel `pendingPayments` kayıtlarını otomatik ödenmemiş video listesiyle eşleştirdi (48 manuel kayıt $2.996; 66 ödenmemiş video $3.422) ve otomatik listenin esas alınmasını istedi. Planın 3. adımı.

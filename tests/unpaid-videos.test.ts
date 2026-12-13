@@ -135,7 +135,7 @@ test('tutarlar atama fiyatından toplanır, fiyatsız videolar ayrıca sayılır
 });
 
 test('dolar biçimi ve aracı adları', () => {
-    assert.equal(formatUsd(40), '$40');
+    assert.equal(formatUsd(40), '$40.00');
     assert.equal(formatUsd(42.5), '$42.50');
     assert.deepEqual(
         collectBrokerNames([{ brokerName: 'Zeki' }, { brokerName: null }, { brokerName: 'Çağla' }, { brokerName: 'Zeki' }]),
