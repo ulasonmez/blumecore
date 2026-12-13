@@ -1,5 +1,10 @@
 # BlumeCore — Geliştirme kaydı
 
+## 2026-12-14 — Video detayı rozeti “kazanılan / toplam”
+
+- **Değişiklik:** Sahip isteğiyle `VideoDetailModal` sağ üst rozeti “Kazanılan: $X” yerine `$kazanılan / $toplam` gösteriyor. `summarizeVideoEarnings` (`src/lib/video-earnings.ts`) ücretsiz olmayan, fiyatlı tüm atamaların toplamını `total` olarak döndürüyor; test güncellendi. Proje haritası güncellendi.
+- **Doğrulama:** `npx tsc --noEmit --incremental false` geçti. Testler: 257 geçti, 9 emülatör testi atlandı. `src/lib/video-earnings.ts` ESLint temiz, `npm run build` geçti. Tarayıcıda denenmedi.
+
 ## 2026-12-14 — Video detayında fiyat ve kazanılan tutar; kartta mod adı alt satırda
 
 - **Neden:** Sahip video detayındaki Atanan YouTuberlar kartlarında notun yanında parayı, başlığın sağ üstünde de videodan kazanılan tutarı görmek istedi. Video kartında “Mod: ad” rozeti bazen atama sayısının yanında, bazen altında görünüyordu; her zaman altta olması istendi.

@@ -21,6 +21,8 @@ export interface AssignmentPaymentInfo {
 export interface VideoEarnings {
     /** Ödendi durumundaki atamaların fiyat toplamı (dolar). */
     earned: number;
+    /** Ücretsiz olmayan, fiyatı girilmiş tüm atamaların fiyat toplamı (alınacak toplam para). */
+    total: number;
     paidCount: number;
     /** Ödendi durumunda olup fiyatı girilmemiş atama sayısı; kazanılan tutar bunlar kadar eksiktir. */
     paidWithoutPrice: number;
@@ -37,6 +39,7 @@ export function summarizeVideoEarnings(
     const paymentMaps = buildPaymentMapsByYoutuber(records, assignmentToVideo);
     const byAssignment = new Map<string, AssignmentPaymentInfo>();
     let earned = 0;
+    let total = 0;
     let paidCount = 0;
     let paidWithoutPrice = 0;
     let partialCount = 0;
@@ -49,6 +52,7 @@ export function summarizeVideoEarnings(
         }
         const status = getYoutuberVideoPaymentStatus(paymentMaps, assignment.youtuberId, videoId);
         byAssignment.set(assignment.id, { price, status });
+        if (price !== null) total += price;
         if (status === 'paid') {
             paidCount++;
             if (price === null) paidWithoutPrice++;
@@ -58,5 +62,5 @@ export function summarizeVideoEarnings(
         }
     }
 
-    return { earned: Math.round(earned * 100) / 100, paidCount, paidWithoutPrice, partialCount, byAssignment };
+    return { earned: Math.round(earned * 100) / 100, total: Math.round(total * 100) / 100, paidCount, paidWithoutPrice, partialCount, byAssignment };
 }

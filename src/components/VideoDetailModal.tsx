@@ -273,9 +273,9 @@ export default function VideoDetailModal({
                             {assignments.length > 0 && (
                                 <span
                                     className={styles.earnedBadge}
-                                    title={`Ödendi durumundaki atamaların fiyat toplamı${earnings.paidWithoutPrice > 0 ? ` (${earnings.paidWithoutPrice} ödenen atamanın fiyatı girilmemiş)` : ''}${earnings.partialCount > 0 ? ` · ${earnings.partialCount} kısmi ödeme dahil değil` : ''}`}
+                                    title={`Kazanılan (Ödendi atamaların fiyat toplamı) / toplam alınacak (ücretsiz olmayan atamaların fiyat toplamı)${earnings.paidWithoutPrice > 0 ? ` (${earnings.paidWithoutPrice} ödenen atamanın fiyatı girilmemiş)` : ''}${earnings.partialCount > 0 ? ` · ${earnings.partialCount} kısmi ödeme dahil değil` : ''}`}
                                 >
-                                    Kazanılan: {formatUsd(earnings.earned)}
+                                    {formatUsd(earnings.earned)} / {formatUsd(earnings.total)}
                                 </span>
                             )}
                             <button

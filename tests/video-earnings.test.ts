@@ -23,6 +23,7 @@ test('kazanılan tutar yalnızca tam ödenen atamaların fiyatlarından toplanı
     );
 
     assert.equal(earnings.earned, 65);
+    assert.equal(earnings.total, 153);
     assert.equal(earnings.paidCount, 2);
     assert.equal(earnings.paidWithoutPrice, 1);
     assert.equal(earnings.partialCount, 1);
@@ -42,5 +43,6 @@ test('eski atama kimliğiyle bağlanan ödeme de sayılır', () => {
         [{ id: 'r1', youtuberId: 'y1', type: 'income', paidAssignments: [{ assignmentId: 'a1', coverage: 'full' }] }],
     );
     assert.equal(earnings.earned, 40.5);
+    assert.equal(earnings.total, 40.5);
     assert.equal(summarizeVideoEarnings('v1', [], []).earned, 0);
 });
