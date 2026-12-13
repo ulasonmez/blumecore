@@ -190,7 +190,8 @@ export function VideoGridItem({
                     </div>
 
                     <div className={styles.footer}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        {/* Mod adı her zaman atama sayısının altında durur. */}
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px', minWidth: 0 }}>
                             <span className={styles.assignmentCount}>
                                 {assignmentCount} YouTuber Atandı
                             </span>

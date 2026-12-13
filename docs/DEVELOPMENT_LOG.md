@@ -1,5 +1,12 @@
 # BlumeCore — Geliştirme kaydı
 
+## 2026-12-14 — Video detayında fiyat ve kazanılan tutar; kartta mod adı alt satırda
+
+- **Neden:** Sahip video detayındaki Atanan YouTuberlar kartlarında notun yanında parayı, başlığın sağ üstünde de videodan kazanılan tutarı görmek istedi. Video kartında “Mod: ad” rozeti bazen atama sayısının yanında, bazen altında görünüyordu; her zaman altta olması istendi.
+- **Değişiklik:** Yeni `src/lib/video-earnings.ts` (`summarizeVideoEarnings`): atama fiyatı, YouTuber + video ödeme durumu ve Ödendi atamaların fiyat toplamı. `src/components/VideoDetailModal.tsx` (+ `.module.css`) `records` dinliyor; kartlarda fiyat/“Fiyat yok”, ödeme veya Ücretsiz rozeti, aracı; başlıkta “Kazanılan: $X.XX” rozeti. `src/components/VideoGridItem.tsx` alt bilgi rozetlerini dikey sütuna aldı. Proje haritası güncellendi.
+- **Doğrulama:** `npx tsc --noEmit --incremental false` geçti. Testler: 257 geçti, 9 emülatör testi atlandı (yeni `tests/video-earnings.test.ts`). `src/lib/video-earnings.ts` ESLint temiz; `VideoDetailModal.tsx`'teki tek `set-state-in-effect` hatası değişiklikten önce de vardı. `npm run build` geçti. Tarayıcıda görsel olarak denenmedi.
+- **Sınır:** Kazanılan tutar ödeme kaydı tutarından değil atama fiyatlarından hesaplanır; kısmi ödemeler dahil değildir.
+
 ## 2026-12-14 — Discord export kalıcı gönderme listesi; Videolar sekmesinde fiyat düzenleme
 
 - **Neden:** Sahip bazı kişilere (ör. Parkilos) her export'ta mesaj göndermek istemiyor; bu kişiler listede kalsın ama hep işaretsiz gelsin. Ayrıca YouTuber detayının Videolar sekmesindeki düzenle düğmesinin yalnızca notu değil fiyatı da düzenlemesini istedi.

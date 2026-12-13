@@ -65,6 +65,36 @@
     margin-bottom: 10px;
 }
 
+.topRight {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.earnedBadge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(152, 221, 183, 0.14);
+    border: 1px solid rgba(152, 221, 183, 0.35);
+    color: var(--accent-green);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.priceTag {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent-green);
+}
+
+.noPriceTag {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent-yellow);
+}
+
 .badgeTag {
     display: inline-flex;
     align-items: center;

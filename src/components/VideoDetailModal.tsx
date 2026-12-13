@@ -1,7 +1,7 @@
 'use client';
 
 import { normalizeCustomerVideoUrl } from '@/lib/customer-video-url';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
     X,
@@ -28,6 +28,10 @@ import { createSearchMatcher } from '@/lib/search';
 import ModModal from './ModModal';
 import YoutuberModAccessModal from './YoutuberModAccessModal';
 import CustomerVideoLink from './CustomerVideoLink';
+import { FreeAssignmentBadge, PaymentStatusBadge } from './PaymentVideoLinks';
+import { formatUsd } from '@/lib/unpaid-videos';
+import { summarizeVideoEarnings } from '@/lib/video-earnings';
+import type { PaymentRecordLike } from '@/lib/payment-links';
 
 interface YoutuberAssignment {
     id: string;
@@ -40,6 +44,8 @@ interface YoutuberAssignment {
     brokerId?: string;
     customerVideoUrl?: string;
     customerVideoSuggestion?: unknown;
+    price?: unknown;
+    isFree?: unknown;
 }
 
 interface VideoDetailModalProps {
@@ -62,6 +68,7 @@ export default function VideoDetailModal({
     const { user } = useAuth();
     const [brokers, setBrokers] = useState<Record<string, string>>({});
     const [youtuberNames, setYoutuberNames] = useState<Map<string, string>>(new Map());
+    const [records, setRecords] = useState<Array<PaymentRecordLike & { youtuberId?: unknown }>>([]);
 
     // Mod linking state
     const [linkedMods, setLinkedMods] = useState<(ModProject & { linkId: string })[]>([]);
@@ -90,6 +97,20 @@ export default function VideoDetailModal({
             document.body.style.overflow = previousOverflow;
         };
     }, [isOpen]);
+
+    // Gelir kayıtları: atamaların ödeme durumu ve videodan kazanılan tutar için.
+    useEffect(() => {
+        if (!isOpen || !user) return;
+        const qRecords = query(collection(db, 'records'), where('userId', '==', user.uid));
+        return onSnapshot(qRecords, snapshot => {
+            setRecords(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+        });
+    }, [isOpen, user]);
+
+    const earnings = useMemo(
+        () => summarizeVideoEarnings(video.id, assignments, records),
+        [video.id, assignments, records],
+    );
 
     // Fetch current names for assignment cards
     useEffect(() => {
@@ -248,13 +269,23 @@ export default function VideoDetailModal({
                             <VideoIcon size={12} />
                             Video Detayı
                         </span>
-                        <button
-                            className={styles.closeBtn}
-                            onClick={onClose}
-                            aria-label="Kapat"
-                        >
-                            <X size={20} />
-                        </button>
+                        <div className={styles.topRight}>
+                            {assignments.length > 0 && (
+                                <span
+                                    className={styles.earnedBadge}
+                                    title={`Ödendi durumundaki atamaların fiyat toplamı${earnings.paidWithoutPrice > 0 ? ` (${earnings.paidWithoutPrice} ödenen atamanın fiyatı girilmemiş)` : ''}${earnings.partialCount > 0 ? ` · ${earnings.partialCount} kısmi ödeme dahil değil` : ''}`}
+                                >
+                                    Kazanılan: {formatUsd(earnings.earned)}
+                                </span>
+                            )}
+                            <button
+                                className={styles.closeBtn}
+                                onClick={onClose}
+                                aria-label="Kapat"
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
                     </div>
 
                     <h2 className={styles.videoTitle}>{video.title}</h2>
@@ -494,6 +525,7 @@ export default function VideoDetailModal({
                                 const youtuberName = youtuberNames.get(a.youtuberId) ?? a.name;
                                 const initial = youtuberName ? youtuberName.charAt(0).toUpperCase() : '?';
                                 const brokerName = a.brokerId ? brokers[a.brokerId] : null;
+                                const payment = earnings.byAssignment.get(a.id);
 
                                 return (
                                     <div key={a.id} className={styles.assignmentCard}>
@@ -513,14 +545,24 @@ export default function VideoDetailModal({
                                             )}
                                         </div>
 
-                                        {brokerName && (
-                                            <div className={styles.metaRow}>
+                                        <div className={styles.metaRow}>
+                                            {payment?.status === 'free' ? (
+                                                <FreeAssignmentBadge />
+                                            ) : (
+                                                <>
+                                                    <span className={payment?.price != null ? styles.priceTag : styles.noPriceTag}>
+                                                        {payment?.price != null ? formatUsd(payment.price) : 'Fiyat yok'}
+                                                    </span>
+                                                    {payment && <PaymentStatusBadge status={payment.status} />}
+                                                </>
+                                            )}
+                                            {brokerName && (
                                                 <span className={styles.brokerTag}>
                                                     <Handshake size={12} />
                                                     Aracı: {brokerName}
                                                 </span>
-                                            </div>
-                                        )}
+                                            )}
+                                        </div>
 
                                         {a.note ? (
                                             <div className={styles.noteContainer}>
