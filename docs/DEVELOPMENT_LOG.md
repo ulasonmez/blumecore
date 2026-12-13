@@ -2,7 +2,7 @@
 
 ## 2026-12-14 — Video detayı rozeti “kazanılan / toplam”
 
-- **Değişiklik:** Sahip isteğiyle `VideoDetailModal` sağ üst rozeti “Kazanılan: $X” yerine `$kazanılan / $toplam` gösteriyor. `summarizeVideoEarnings` (`src/lib/video-earnings.ts`) ücretsiz olmayan, fiyatlı tüm atamaların toplamını `total` olarak döndürüyor; test güncellendi. Proje haritası güncellendi.
+- **Değişiklik:** Sahip isteğiyle `VideoDetailModal` sağ üst rozeti “Kazanılan: $X” yerine `$kazanılan / $toplam` gösteriyor. Rozetteki tutarlar küsuratsız (`formatWholeUsd`, en yakın tama yuvarlar; ör. `$65 / $153`); karttaki fiyatlar iki ondalıklı kalıyor. `summarizeVideoEarnings` (`src/lib/video-earnings.ts`) ücretsiz olmayan, fiyatlı tüm atamaların toplamını `total` olarak döndürüyor; test güncellendi. Proje haritası güncellendi.
 - **Doğrulama:** `npx tsc --noEmit --incremental false` geçti. Testler: 257 geçti, 9 emülatör testi atlandı. `src/lib/video-earnings.ts` ESLint temiz, `npm run build` geçti. Tarayıcıda denenmedi.
 
 ## 2026-12-14 — Video detayında fiyat ve kazanılan tutar; kartta mod adı alt satırda

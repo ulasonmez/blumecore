@@ -30,6 +30,11 @@ import YoutuberModAccessModal from './YoutuberModAccessModal';
 import CustomerVideoLink from './CustomerVideoLink';
 import { FreeAssignmentBadge, PaymentStatusBadge } from './PaymentVideoLinks';
 import { formatUsd } from '@/lib/unpaid-videos';
+
+/** Sağ üst rozet için küsuratsız dolar (`$65`). */
+function formatWholeUsd(amount: number): string {
+    return `$${Math.round(amount)}`;
+}
 import { summarizeVideoEarnings } from '@/lib/video-earnings';
 import type { PaymentRecordLike } from '@/lib/payment-links';
 
@@ -275,7 +280,7 @@ export default function VideoDetailModal({
                                     className={styles.earnedBadge}
                                     title={`Kazanılan (Ödendi atamaların fiyat toplamı) / toplam alınacak (ücretsiz olmayan atamaların fiyat toplamı)${earnings.paidWithoutPrice > 0 ? ` (${earnings.paidWithoutPrice} ödenen atamanın fiyatı girilmemiş)` : ''}${earnings.partialCount > 0 ? ` · ${earnings.partialCount} kısmi ödeme dahil değil` : ''}`}
                                 >
-                                    {formatUsd(earnings.earned)} / {formatUsd(earnings.total)}
+                                    {formatWholeUsd(earnings.earned)} / {formatWholeUsd(earnings.total)}
                                 </span>
                             )}
                             <button
