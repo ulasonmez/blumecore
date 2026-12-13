@@ -16,6 +16,7 @@ import YoutuberNameEditor from './YoutuberNameEditor';
 import CustomerVideoLink from './CustomerVideoLink';
 import RecordModal, { type RecordEditData } from './RecordModal';
 import { PaymentStatusBadge } from './PaymentVideoLinks';
+import { readAssignmentPrice } from '@/lib/assignment-price';
 import {
     buildVideoPaymentMap,
     getVideoPaymentStatus,
@@ -56,6 +57,7 @@ interface AssignmentData {
     customerVideoUrl?: string;
     customerVideoSuggestion?: unknown;
     brokerId?: string;
+    price?: unknown;
 }
 
 interface VideoData {
@@ -378,6 +380,11 @@ export default function CalendarModal({
                                             </div>
                                             <div className={styles.videoPayment}>
                                                 <PaymentStatusBadge status={paymentStatus} />
+                                                {readAssignmentPrice(assignment.price) !== null && (
+                                                    <span style={{ marginLeft: '8px', fontSize: '12px', fontWeight: 700, color: 'var(--accent-green)' }}>
+                                                        ${readAssignmentPrice(assignment.price)}
+                                                    </span>
+                                                )}
                                             </div>
                                             {catalogVideoUrl && (
                                                 <a href={catalogVideoUrl} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}>

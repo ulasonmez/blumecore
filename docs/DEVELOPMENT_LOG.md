@@ -1,5 +1,12 @@
 # BlumeCore — Geliştirme kaydı
 
+## 2026-12-13 — Video atamalarına fiyat alanı ve notlardan fiyat aktarma
+
+- **Neden:** Beklenen ödemelerde manuel kayıtlar ile otomatik (ödenmemiş video) liste aynı borcu iki kez ve farklı biçimde gösteriyordu; fiyat yalnızca atama notunda yazı olarak (“40$”) tutuluyordu. Sahiple kararlaştırılan plan: tek kaynak video atamaları olacak. Bu kayıt planın 1–2. adımıdır.
+- **Değişiklik:** `src/lib/assignment-price.ts` (`readAssignmentPrice`, `parsePriceInput`, `guessPriceFromNote`, `buildPriceImportOverview`). `RecordModal` video türüne “Fiyat ($)” alanı (`assignments.price`) ve açıklamadan fiyat kısayolu eklendi. Ayarlar → Veri altında `AssignmentPriceImportModal`: fiyatsız atamaları nottan tahminle listeler, sahip onaylayınca seçilenlere yalnızca `price` yazar. YouTuber detayındaki video kartları fiyatı gösterir (`CalendarModal`). Proje haritası güncellendi.
+- **Doğrulama:** `npx tsc --noEmit --incremental false` ve `npm run build` geçti. `node --import tsx --test tests/*.test.ts`: 250 geçti, 9 emülatör testi atlandı (yeni: `assignment-price.test.ts`). Yeni dosyalar ESLint'ten temiz; `RecordModal` ve `CalendarModal` içindeki effect setState hataları önceden vardı. Gerçek notlar üzerinde önizleme ve canlı Firestore yazması denenmedi; Chrome'daki BlumeCore sekmesi görülemedi.
+- **Kalan iş:** (3) Beklenen ödeme listelerini fiyatlardan tutar/toplam hesaplayacak şekilde otomatiğe çevirmek, (4) eski manuel `pendingPayments` kayıtlarını YouTuber bazında otomatik toplamla karşılaştırıp onaylı temizlemek. Kısmi ödemede kalan tutar takibi kararlaştırılmadı.
+
 ## 2026-12-13 — Follow Ups Beklenen Ödemeler: video bağlama yerine açılır ödenmemiş videolar
 
 - **Neden:** Aynı günkü manuel kayıtları videolara bağlama ve “manuel kaydı olmayan / eksik video” yapısı anlaşılır bulunmadı; sahip geri alınmasını istedi.

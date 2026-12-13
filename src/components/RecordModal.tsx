@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth-context';
 import { authenticatedFetch } from '@/lib/api-client';
 import { createSearchMatcher } from '@/lib/search';
 import PaymentVideoPicker, { type PayableVideo } from './PaymentVideoLinks';
+import { guessPriceFromNote, parsePriceInput, readAssignmentPrice, suggestedAmount } from '@/lib/assignment-price';
 import {
     buildVideoPaymentMap,
     convertLegacyLinks,
@@ -60,6 +61,9 @@ interface VideoOption {
 export default function RecordModal({ isOpen, onClose, initialDate = new Date(), editData = null, editType = null }: RecordModalProps) {
     const { user } = useAuth();
     const [amount, setAmount] = useState('');
+    // Video atamasının satış fiyatı (dolar); `assignments.price` alanına yazılır.
+    const [videoPrice, setVideoPrice] = useState('');
+    const [priceError, setPriceError] = useState('');
     const [description, setDescription] = useState('');
     const [recordType, setRecordType] = useState<'income' | 'expense' | 'video'>('income');
     const [selectedId, setSelectedId] = useState('');
@@ -190,6 +194,8 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
                 setSelectedVideoId(editData.videoId || '');
                 setSelectedBrokerId(editData.brokerId || '');
                 setDescription(editData.note || '');
+                const storedPrice = readAssignmentPrice(editData.price);
+                setVideoPrice(storedPrice !== null ? String(storedPrice) : '');
             } else {
                 setRecordType(editData.type || 'income');
                 setSelectedId(editData.youtuberId || editData.teamMemberId || '');
@@ -201,6 +207,7 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
             }
         } else {
             setAmount('');
+            setVideoPrice('');
             setDescription('');
             setRecordType('income');
             setSelectedId('');
@@ -264,6 +271,12 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
             if (recordType === 'video') {
                 const selectedYoutuber = youtubers.find(y => y.id === selectedId);
                 if (selectedYoutuber) {
+                    const parsedPrice = parsePriceInput(videoPrice);
+                    if (parsedPrice === 'invalid') {
+                        setPriceError('Fiyat 0\'dan büyük bir sayı olmalı (ör. 40 veya 40.5).');
+                        return;
+                    }
+                    setPriceError('');
                     const data = {
                         videoId: selectedVideoId,
                         youtuberId: selectedId,
@@ -273,10 +286,14 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
                     };
                     let assignmentId = editData?.id;
                     if (editData?.id && editType === 'assignment') {
-                        await updateDoc(doc(db, "assignments", editData.id), data);
+                        await updateDoc(doc(db, "assignments", editData.id), {
+                            ...data,
+                            price: parsedPrice ?? deleteField()
+                        });
                     } else {
                         const newDoc = await addDoc(collection(db, "assignments"), {
                             ...data,
+                            ...(parsedPrice !== null ? { price: parsedPrice } : {}),
                             delivered: false,
                             userId: user.uid,
                             createdAt: initialDate.getTime(),
@@ -678,6 +695,42 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
                             )}
                         </div>
                     )}
+
+                    {recordType === 'video' && (() => {
+                        const noteSuggestion = videoPrice.trim() ? null : suggestedAmount(guessPriceFromNote(description));
+                        return (
+                            <div>
+                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: 'var(--text-secondary)' }}>
+                                    Fiyat ($) <span style={{ color: 'var(--text-secondary)', fontStyle: 'italic', fontSize: '11px' }}>(beklenen ödemede kullanılır)</span>
+                                </label>
+                                <div style={{ position: 'relative' }}>
+                                    <div style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }}>
+                                        <DollarSign size={18} />
+                                    </div>
+                                    <input
+                                        type="number"
+                                        placeholder="Örn: 40"
+                                        value={videoPrice}
+                                        onChange={(e) => { setVideoPrice(e.target.value); setPriceError(''); }}
+                                        style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: `1px solid ${priceError ? 'var(--accent-red)' : 'var(--border-color)'}`, color: 'var(--text-primary)', padding: '12px 12px 12px 38px', borderRadius: '8px', outline: 'none' }}
+                                        min="0"
+                                        step="0.01"
+                                        aria-label="Video fiyatı (dolar)"
+                                    />
+                                </div>
+                                {noteSuggestion !== null && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setVideoPrice(String(noteSuggestion))}
+                                        style={{ marginTop: '6px', background: 'none', border: 'none', padding: 0, color: 'var(--accent-primary)', fontSize: '12px', cursor: 'pointer', textDecoration: 'underline' }}
+                                    >
+                                        Açıklamadaki ${noteSuggestion} fiyatını kullan
+                                    </button>
+                                )}
+                                {priceError && <div role="alert" style={{ marginTop: '6px', color: 'var(--accent-red)', fontSize: '12px' }}>{priceError}</div>}
+                            </div>
+                        );
+                    })()}
 
                     {recordType !== 'video' && (
                         <div>

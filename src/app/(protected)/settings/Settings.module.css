@@ -117,3 +117,10 @@
     font-size: 13px;
     margin-top: 12px;
 }
+
+.settingHint {
+    margin: 0 0 12px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+}
