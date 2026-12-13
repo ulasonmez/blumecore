@@ -12,6 +12,8 @@ interface VideoGridItemProps {
     };
     assignmentCount: number;
     connectedModCount?: number;
+    /** Bağlı modun kısa adı (her videoya tek mod bağlanır). */
+    connectedModName?: string;
     onClick: () => void;
     onDelete: (e: React.MouseEvent, id: string) => void;
     onUpdateVideo?: (id: string, newTitle: string, newUrl: string) => Promise<boolean | void> | void;
@@ -22,6 +24,7 @@ export function VideoGridItem({
     video,
     assignmentCount,
     connectedModCount,
+    connectedModName,
     onClick,
     onDelete,
     onUpdateVideo,
@@ -200,7 +203,9 @@ export function VideoGridItem({
                                     color: 'var(--accent-primary)',
                                     fontWeight: 600
                                 }}>
-                                    {connectedModCount} Mod Bağlı
+                                    {connectedModName
+                                        ? `Mod: ${connectedModName}${connectedModCount > 1 ? ` +${connectedModCount - 1}` : ''}`
+                                        : `${connectedModCount} Mod Bağlı`}
                                 </span>
                             )}
                         </div>

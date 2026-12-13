@@ -282,14 +282,15 @@ export default function VideoDetailModal({
                             <div className={styles.linkSectionTitle}>
                                 <Box size={16} style={{ color: 'var(--accent-primary)' }} />
                                 <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                                    Bağlı Modlar
+                                    Bağlı Mod
                                 </span>
                                 <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '12px', backgroundColor: 'rgba(181, 228, 208, 0.15)', color: 'var(--accent-primary)', fontWeight: 600 }}>
-                                    {linkedMods.length} Mod
+                                    {linkedMods.length === 0 ? 'Yok' : linkedMods.length === 1 ? '1 / 1' : `${linkedMods.length} (fazla)`}
                                 </span>
                             </div>
 
-                            <div className={styles.linkControl}>
+                            {/* Her videoya yalnızca bir mod bağlanır; bağlı mod varken yeni bağlama düğmesi gösterilmez. */}
+                            {linkedMods.length === 0 && <div className={styles.linkControl}>
                                 <button
                                     type="button"
                                     onClick={() => setIsLinkDropdownOpen(!isLinkDropdownOpen)}
@@ -385,7 +386,7 @@ export default function VideoDetailModal({
                                                                 </button>
                                                             </div>
                                                         ) : (
-                                                            'Tüm mevcut modlar zaten bağlı.'
+                                                            'Bağlanabilecek mod yok.'
                                                         )}
                                                     </div>
                                                 )}
@@ -393,8 +394,22 @@ export default function VideoDetailModal({
                                         </div>
                                     </>
                                 )}
-                            </div>
+                            </div>}
                         </div>
+
+                        {linkedMods.length > 1 && (
+                            <div role="alert" style={{
+                                padding: '8px 10px',
+                                marginBottom: '8px',
+                                borderRadius: '8px',
+                                border: '1px solid rgba(245, 168, 107, 0.35)',
+                                backgroundColor: 'rgba(245, 168, 107, 0.08)',
+                                color: 'var(--accent-orange)',
+                                fontSize: '12px'
+                            }}>
+                                Bu videoya eski kayıtlardan kalan {linkedMods.length} mod bağlı. Her videoya yalnızca bir mod bağlanmalı; fazla olanları kaldırın.
+                            </div>
+                        )}
 
                         {linkedMods.length === 0 ? (
                             <div style={{
@@ -406,7 +421,7 @@ export default function VideoDetailModal({
                                 color: 'var(--text-secondary)',
                                 textAlign: 'center'
                             }}>
-                                Bu videoya henüz bir Minecraft modu bağlanmamış. Yukarıdan &ldquo;Mod Bağla&rdquo; butonunu kullanabilirsiniz.
+                                Bu videoya henüz bir Minecraft modu bağlanmamış. Yukarıdan &ldquo;Mod Bağla&rdquo; butonunu kullanabilirsiniz. Her videoya yalnızca bir mod bağlanır.
                             </div>
                         ) : (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>

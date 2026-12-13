@@ -34,7 +34,7 @@ test('yalnızca ödenmedi durumundaki atamalar YouTuber bazında gruplanır', ()
 
     assert.deepEqual(groups.map(g => g.youtuberName), ['çağrı', 'Zeynep']);
     assert.deepEqual(groups[1].items, [
-        { assignmentId: 'a1', videoId: 'v1', videoTitle: 'İnek Modu', note: 'not', createdAt: 100 },
+        { assignmentId: 'a1', videoId: 'v1', videoTitle: 'İnek Modu', note: 'not', createdAt: 100, brokerId: null, brokerName: null },
     ]);
     assert.deepEqual(groups[0].items.map(i => i.assignmentId), ['a4']);
 });
@@ -74,4 +74,23 @@ test('aynı video aynı kişiye iki kez satıldıysa iki satır da gösterilir, 
         youtubers,
     );
     assert.deepEqual(groups[0].items.map(i => i.assignmentId), ['a2', 'a1']);
+});
+
+test('aracı üzerinden satılan videolarda aracı adı gelir, silinmiş aracı bilinmeyen olarak işaretlenir', () => {
+    const groups = buildUnpaidVideoGroups(
+        [
+            { id: 'a1', youtuberId: 'y1', videoId: 'v1', createdAt: 3, brokerId: 'b1' },
+            { id: 'a2', youtuberId: 'y1', videoId: 'v2', createdAt: 2, brokerId: 'gone' },
+            { id: 'a3', youtuberId: 'y1', videoId: 'v3', createdAt: 1, brokerId: null },
+        ],
+        [],
+        videos,
+        youtubers,
+        [{ id: 'b1', name: 'Mehmet Aracı' }],
+    );
+    assert.deepEqual(groups[0].items.map(i => [i.assignmentId, i.brokerId, i.brokerName]), [
+        ['a1', 'b1', 'Mehmet Aracı'],
+        ['a2', 'gone', 'Bilinmeyen aracı'],
+        ['a3', null, null],
+    ]);
 });

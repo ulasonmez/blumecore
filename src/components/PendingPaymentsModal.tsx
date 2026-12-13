@@ -1,13 +1,22 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { X, Plus, Trash2, Edit2, Check, DollarSign, User, ChevronDown, ChevronUp } from 'lucide-react';
+import { X, Plus, Trash2, Edit2, Check, DollarSign, User, ChevronDown, ChevronUp, Video } from 'lucide-react';
+import { format } from 'date-fns';
+import { tr } from 'date-fns/locale';
 import modalStyles from '@/components/CalendarModal.module.css';
 import styles from '@/components/PendingPaymentsModal.module.css';
 import { db } from '@/lib/firebase';
-import { collection, query, where, addDoc, deleteDoc, doc, updateDoc, onSnapshot, writeBatch } from 'firebase/firestore';
+import { collection, query, where, addDoc, deleteDoc, deleteField, doc, updateDoc, onSnapshot, writeBatch } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
-import { groupPendingPayments, type GroupedPendingPayment, type PendingPayment } from '@/lib/pending-payments';
+import {
+    buildPendingPaymentOverview,
+    collectBrokerNames,
+    resolvePaymentBroker,
+    type GroupedPendingPayment,
+    type PendingPayment,
+} from '@/lib/pending-payments';
+import { useUnpaidVideoGroups } from '@/lib/use-unpaid-video-groups';
 import { createSearchMatcher } from '@/lib/search';
 
 interface PendingPaymentsModalProps {
@@ -26,14 +35,18 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
     const [ytSearchTerm, setYtSearchTerm] = useState('');
     const [amount, setAmount] = useState('');
     const [description, setDescription] = useState('');
+    const [selectedBroker, setSelectedBroker] = useState('');
 
-    // Accordion state
-    const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+    // Accordion state: gruplar varsayılan olarak kapalı gelir, yalnızca açılanlar tutulur.
+    const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+    // YouTuber grubunun altındaki "ödenmemiş videolar" bölümü de ayrıca açılıp kapanır (varsayılan kapalı).
+    const [expandedUnpaid, setExpandedUnpaid] = useState<Record<string, boolean>>({});
 
     // Edit state
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editAmount, setEditAmount] = useState('');
     const [editDescription, setEditDescription] = useState('');
+    const [editBroker, setEditBroker] = useState('');
     const [deletingGroup, setDeletingGroup] = useState<string | null>(null);
     const [deleteError, setDeleteError] = useState('');
 
@@ -65,18 +78,28 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
             setYtSearchTerm('');
             setAmount('');
             setDescription('');
+            setSelectedBroker('');
             setEditingId(null);
-            setCollapsedGroups({});
+            setExpandedGroups({});
+            setExpandedUnpaid({});
             setDeleteError('');
         }
     }, [isOpen]);
 
+    // Otomatik "Ödenmedi" listesi (YouTubers sayfasındaki Beklenen Ödemeler ile aynı hesap).
+    const { groups: unpaidGroups, brokers, isLoading: unpaidLoading, loadError: unpaidError } = useUnpaidVideoGroups(isOpen, user?.uid, youtubers);
+    const brokerNames = useMemo(() => new Map(brokers.map(broker => [broker.id, broker.name])), [brokers]);
+
     const totalPending = payments.reduce((sum, p) => sum + p.amount, 0);
 
-    const groupedPayments = useMemo(() => groupPendingPayments(payments, youtubers), [payments, youtubers]);
+    const groupedPayments = useMemo(
+        () => buildPendingPaymentOverview(payments, unpaidGroups, youtubers),
+        [payments, unpaidGroups, youtubers]
+    );
+    const unpaidTotal = groupedPayments.reduce((sum, group) => sum + group.unpaidVideos.length, 0);
 
     const toggleGroup = (key: string) => {
-        setCollapsedGroups(prev => ({
+        setExpandedGroups(prev => ({
             ...prev,
             [key]: !prev[key]
         }));
@@ -95,6 +118,7 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
                 youtuberName: yt.name,
                 amount: parseFloat(amount),
                 description: description.trim(),
+                ...(selectedBroker ? { brokerId: selectedBroker } : {}),
                 userId: user.uid,
                 createdAt: new Date()
             });
@@ -103,6 +127,7 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
             setIsYtDropdownOpen(false);
             setAmount('');
             setDescription('');
+            setSelectedBroker('');
         } catch (e) {
             console.error("Error adding pending payment:", e);
         }
@@ -146,6 +171,7 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
         setEditingId(p.id);
         setEditAmount(p.amount.toString());
         setEditDescription(p.description);
+        setEditBroker(p.brokerId || '');
     };
 
     const handleSaveEdit = async () => {
@@ -153,7 +179,8 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
         try {
             await updateDoc(doc(db, "pendingPayments", editingId), {
                 amount: parseFloat(editAmount),
-                description: editDescription.trim()
+                description: editDescription.trim(),
+                brokerId: editBroker ? editBroker : deleteField()
             });
             setEditingId(null);
         } catch (e) {
@@ -163,6 +190,7 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
 
     const matchesYoutuberSearch = createSearchMatcher(ytSearchTerm);
     const filteredYoutubers = youtubers.filter(yt => matchesYoutuberSearch(yt.name));
+    const toggleUnpaid = (key: string) => setExpandedUnpaid(prev => ({ ...prev, [key]: !prev[key] }));
 
     return (
         <div className={modalStyles.overlay} onClick={onClose} style={{ zIndex: 101 }}>
@@ -174,6 +202,11 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
                         <span style={{ fontSize: '13px', color: 'var(--accent-primary)', fontWeight: 600 }}>
                             Toplam: ${totalPending.toFixed(2)}
                         </span>
+                        {unpaidTotal > 0 && (
+                            <span className={styles.headerUnpaid}>
+                                · {unpaidTotal} ödenmemiş video
+                            </span>
+                        )}
                     </div>
                     <button className={modalStyles.closeBtn} onClick={onClose}>
                         <X size={24} />
@@ -277,6 +310,23 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
                         </div>
                     </div>
 
+                    {selectedYt && brokers.length > 0 && (
+                        <select
+                            className={`${styles.formSelect} ${selectedBroker ? styles.brokerSelectActive : ''}`}
+                            value={selectedBroker}
+                            onChange={(e) => setSelectedBroker(e.target.value)}
+                            aria-label="Ödeme kimden alınacak"
+                        >
+                            <option value="">Ödeme: YouTuber&apos;ın kendisinden</option>
+                            {selectedBroker && !brokerNames.has(selectedBroker) && (
+                                <option value={selectedBroker}>Aracı: Bilinmeyen aracı</option>
+                            )}
+                            {brokers.map(broker => (
+                                <option key={broker.id} value={broker.id}>Aracı: {broker.name} (ödeme aracıdan)</option>
+                            ))}
+                        </select>
+                    )}
+
                     <div style={{ display: 'flex', gap: '8px' }}>
                         <div style={{ position: 'relative', flex: 1 }}>
                             <DollarSign size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
@@ -324,6 +374,7 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
 
                 {/* Grouped Payment List */}
                 {deleteError && <div role="alert" style={{ color: 'var(--accent-red)', fontSize: '13px', marginBottom: '8px' }}>{deleteError}</div>}
+                {unpaidError && <div role="alert" style={{ color: 'var(--accent-red)', fontSize: '13px', marginBottom: '8px' }}>{unpaidError}</div>}
                 <div style={{
                     display: 'flex',
                     flexDirection: 'column',
@@ -334,12 +385,17 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
                 }}>
                     {groupedPayments.length === 0 && (
                         <div style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: '24px 0', fontSize: '14px' }}>
-                            Henüz beklenen ödeme yok.
+                            {unpaidLoading ? 'Yükleniyor…' : 'Henüz beklenen ödeme yok.'}
                         </div>
                     )}
 
                     {groupedPayments.map(group => {
-                        const isCollapsed = !!collapsedGroups[group.youtuberKey];
+                        const isCollapsed = !expandedGroups[group.youtuberKey];
+                        const groupBrokerNames = collectBrokerNames([
+                            ...group.items.map(p => resolvePaymentBroker(p, brokerNames)),
+                            ...group.unpaidVideos,
+                        ]);
+                        const isUnpaidOpen = !!expandedUnpaid[group.youtuberKey];
                         return (
                             <div
                                 key={group.youtuberKey}
@@ -364,7 +420,7 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
                                         <span className={styles.groupName}>{group.youtuberName}</span>
                                     </button>
                                     <div className={styles.groupActions}>
-                                        <button
+                                        {group.items.length > 0 && <button
                                             type="button"
                                             className={styles.deleteGroupButton}
                                             onClick={() => { void handleDeleteGroup(group); }}
@@ -373,7 +429,7 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
                                             aria-label={`${group.youtuberName} için tüm beklenen ödemeleri sil`}
                                         >
                                             <Trash2 size={16} />
-                                        </button>
+                                        </button>}
                                         <button
                                             type="button"
                                             className={styles.expandButton}
@@ -385,8 +441,31 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
                                         </button>
                                     </div>
                                     <div className={styles.groupSummary}>
-                                        <span className={styles.paymentCount}>{group.items.length} ödeme</span>
-                                        <span className={styles.groupTotal}>Toplam: ${group.totalAmount.toFixed(2)}</span>
+                                        <span className={styles.paymentCount}>{group.items.length > 0 ? `${group.items.length} ödeme` : 'Manuel kayıt yok'}</span>
+                                        {group.items.length > 0 && (
+                                            <span className={styles.groupTotal}>Toplam: ${group.totalAmount.toFixed(2)}</span>
+                                        )}
+                                        {group.unpaidVideos.length > 0 && (
+                                            <button
+                                                type="button"
+                                                className={styles.unpaidCountButton}
+                                                onClick={() => {
+                                                    // Sayıya basınca grup ve ödenmemiş videolar birlikte açılır/kapanır.
+                                                    const open = !(expandedGroups[group.youtuberKey] && isUnpaidOpen);
+                                                    setExpandedGroups(prev => ({ ...prev, [group.youtuberKey]: open }));
+                                                    setExpandedUnpaid(prev => ({ ...prev, [group.youtuberKey]: open }));
+                                                }}
+                                                aria-expanded={!isCollapsed && isUnpaidOpen}
+                                                title="YouTubers sayfasındaki otomatik listeden gelen ödenmemiş videoları göster"
+                                            >
+                                                <Video size={11} /> {group.unpaidVideos.length} video ödenmedi
+                                            </button>
+                                        )}
+                                        {groupBrokerNames.length > 0 && (
+                                            <span className={styles.brokerBadge} title="Bu YouTuber'ın ödemelerinden en az biri aracıdan alınacak">
+                                                Aracı: {groupBrokerNames.join(', ')}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
 
@@ -440,6 +519,22 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
                                                                 outline: 'none'
                                                             }}
                                                         />
+                                                        {(brokers.length > 0 || editBroker) && (
+                                                            <select
+                                                                className={`${styles.formSelect} ${editBroker ? styles.brokerSelectActive : ''}`}
+                                                                value={editBroker}
+                                                                onChange={(e) => setEditBroker(e.target.value)}
+                                                                aria-label="Ödeme kimden alınacak"
+                                                            >
+                                                                <option value="">Ödeme: YouTuber&apos;ın kendisinden</option>
+                                                                {editBroker && !brokerNames.has(editBroker) && (
+                                                                    <option value={editBroker}>Aracı: Bilinmeyen aracı</option>
+                                                                )}
+                                                                {brokers.map(broker => (
+                                                                    <option key={broker.id} value={broker.id}>Aracı: {broker.name} (ödeme aracıdan)</option>
+                                                                ))}
+                                                            </select>
+                                                        )}
                                                     </div>
                                                 ) : (
                                                     <div style={{ flex: 1, marginRight: '10px' }}>
@@ -455,6 +550,15 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
                                                         <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--accent-green)', marginTop: '2px' }}>
                                                             ${p.amount.toFixed(2)}
                                                         </div>
+                                                        {(() => {
+                                                            const broker = resolvePaymentBroker(p, brokerNames);
+                                                            return broker ? (
+                                                                <div className={styles.brokerLine}>
+                                                                    <span className={styles.brokerBadge}>Aracı: {broker.brokerName}</span>
+                                                                    <span className={styles.brokerHint}>ödeme aracıdan alınacak</span>
+                                                                </div>
+                                                            ) : null;
+                                                        })()}
                                                     </div>
                                                 )}
 
@@ -500,6 +604,34 @@ export default function PendingPaymentsModal({ isOpen, onClose }: PendingPayment
                                                 </div>
                                             </div>
                                         ))}
+                                        {group.unpaidVideos.length > 0 && (
+                                            <div className={styles.unpaidSection} style={{ borderTop: group.items.length > 0 ? undefined : 'none' }}>
+                                                <button
+                                                    type="button"
+                                                    className={styles.unpaidToggle}
+                                                    onClick={() => toggleUnpaid(group.youtuberKey)}
+                                                    aria-expanded={isUnpaidOpen}
+                                                >
+                                                    <Video size={13} />
+                                                    <span>Ödenmemiş videolar ({group.unpaidVideos.length})</span>
+                                                    {isUnpaidOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                                </button>
+                                                {isUnpaidOpen && group.unpaidVideos.map(item => (
+                                                    <div key={item.assignmentId} className={styles.unpaidItem}>
+                                                        <div className={styles.unpaidVideoTitle}>{item.videoTitle}</div>
+                                                        <div className={styles.unpaidMeta}>
+                                                            {item.createdAt !== null && (
+                                                                <span>{format(new Date(item.createdAt), 'd MMM yyyy', { locale: tr })}</span>
+                                                            )}
+                                                            {item.brokerName && (
+                                                                <span className={styles.brokerBadge}>Aracı: {item.brokerName}</span>
+                                                            )}
+                                                        </div>
+                                                        {item.note && <div className={styles.unpaidNote}>{item.note}</div>}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             </div>

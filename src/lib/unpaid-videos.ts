@@ -13,6 +13,7 @@ export interface UnpaidAssignmentInput {
     note?: unknown;
     source?: unknown;
     createdAt?: unknown;
+    brokerId?: unknown;
 }
 
 export interface UnpaidRecordInput extends PaymentRecordLike {
@@ -25,6 +26,9 @@ export interface UnpaidVideoItem {
     videoTitle: string;
     note: string;
     createdAt: number | null;
+    /** Satış bir aracı üzerinden yapıldıysa ödeme ondan alınır. */
+    brokerId: string | null;
+    brokerName: string | null;
 }
 
 export interface UnpaidVideoGroup {
@@ -43,7 +47,9 @@ export function buildUnpaidVideoGroups(
     records: UnpaidRecordInput[],
     videos: { id: string; title?: unknown }[],
     youtubers: { id: string; name: string }[],
+    brokers: { id: string; name: string }[] = [],
 ): UnpaidVideoGroup[] {
+    const brokerNames = new Map(brokers.map(broker => [broker.id, broker.name]));
     const videoTitles = new Map(videos.map(video => [video.id, asText(video.title) || 'İsimsiz Video']));
     const youtuberNames = new Map(youtubers.map(youtuber => [youtuber.id, youtuber.name]));
 
@@ -71,12 +77,15 @@ export function buildUnpaidVideoGroups(
                 items: [],
             });
         }
+        const brokerId = typeof assignment.brokerId === 'string' && assignment.brokerId ? assignment.brokerId : null;
         groups.get(youtuberId)!.items.push({
             assignmentId: assignment.id,
             videoId,
             videoTitle: videoTitles.get(videoId)!,
             note: asText(assignment.note).trim(),
             createdAt: typeof assignment.createdAt === 'number' && Number.isFinite(assignment.createdAt) ? assignment.createdAt : null,
+            brokerId,
+            brokerName: brokerId ? (brokerNames.get(brokerId) || 'Bilinmeyen aracı') : null,
         });
     }
 

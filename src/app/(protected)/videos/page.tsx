@@ -2,7 +2,7 @@
 
 import { normalizeCustomerVideoUrl } from '@/lib/customer-video-url';
 import { useState, useEffect } from 'react';
-import { Search, Plus, AlertCircle, Link as LinkIcon, ExternalLink, RefreshCw, CheckCircle2, Globe, Trash2, Loader2 } from 'lucide-react';
+import { Search, Plus, AlertCircle, Link as LinkIcon, ExternalLink, RefreshCw, CheckCircle2, Globe, Trash2, Loader2, Box } from 'lucide-react';
 import styles from './Videos.module.css';
 import { db } from '@/lib/firebase';
 import { collection, query, where, addDoc, deleteDoc, doc, updateDoc, onSnapshot } from 'firebase/firestore';
@@ -45,6 +45,7 @@ export default function VideosPage() {
     // UI State
     const [searchTerm, setSearchTerm] = useState('');
     const [bulkInput, setBulkInput] = useState('');
+    const [projectIdInput, setProjectIdInput] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [successMessage, setSuccessMessage] = useState('');
@@ -254,6 +255,27 @@ export default function VideosPage() {
         }
     };
 
+    /**
+     * Link + proje ID: sunucu videoyu ekler (varsa mevcut kaydı kullanır), GitHub deposunu
+     * oluşturur veya var olanı bağlar, modu oluşturur ve videoyu moda bağlar.
+     */
+    const handleQuickAddWithProject = async (url: string, modKey: string) => {
+        const res = await authenticatedFetch('/api/videos/quick-add', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url, modKey })
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            setError(json.error || 'Video ve mod eklenemedi.');
+            return;
+        }
+        setBulkInput('');
+        setProjectIdInput('');
+        setSuccessMessage(json.message || 'Video eklendi ve moda bağlandı.');
+        setTimeout(() => setSuccessMessage(''), 6000);
+    };
+
     const handleAddSingle = async () => {
         setError('');
         setSuccessMessage('');
@@ -275,6 +297,16 @@ export default function VideosPage() {
 
             if (youtubeLinks.length === 0) {
                 setError('Geçerli bir YouTube linki bulunamadı.');
+                return;
+            }
+
+            const modKey = projectIdInput.trim();
+            if (modKey) {
+                if (youtubeLinks.length > 1) {
+                    setError('Proje ID ile birlikte tek bir video linki girin (her videoya yalnızca bir mod bağlanır).');
+                    return;
+                }
+                await handleQuickAddWithProject(youtubeLinks[0], modKey);
                 return;
             }
 
@@ -490,7 +522,7 @@ export default function VideosPage() {
                 <>
                     <div className="card" style={{ marginBottom: '24px' }}>
                         <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '12px' }}>
-                            YouTube video linkini yapıştırın:
+                            YouTube video linkini yapıştırın. Proje ID (ör. MobsAreStructures) girerseniz GitHub deposu yoksa oluşturulur, varsa bağlanır ve video bu moda bağlanır.
                         </p>
 
                         <div className={styles.addVideoSection}>
@@ -507,13 +539,30 @@ export default function VideosPage() {
                                 />
                             </div>
 
+                            <div style={{ position: 'relative', flex: 1 }}>
+                                <Box size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                                <input
+                                    type="text"
+                                    className={styles.videoInput}
+                                    placeholder="Proje ID (opsiyonel) — ör. MobsAreStructures"
+                                    value={projectIdInput}
+                                    onChange={(e) => setProjectIdInput(e.target.value)}
+                                    style={{ width: '100%', paddingLeft: '40px' }}
+                                    onKeyDown={(e) => e.key === 'Enter' && handleAddSingle()}
+                                    autoCapitalize="off"
+                                    autoCorrect="off"
+                                    spellCheck={false}
+                                    aria-label="Proje ID (mod / GitHub depo adı)"
+                                />
+                            </div>
+
                             <button
                                 type="button"
                                 className="btn-primary"
                                 onClick={handleAddSingle}
                                 disabled={loading || !bulkInput.trim()}
                             >
-                                {loading ? 'Ekleniyor...' : 'Ekle'}
+                                {loading ? (projectIdInput.trim() ? 'Video, depo ve mod hazırlanıyor...' : 'Ekleniyor...') : (projectIdInput.trim() ? 'Ekle ve Moda Bağla' : 'Ekle')}
                             </button>
                         </div>
 
@@ -556,6 +605,11 @@ export default function VideosPage() {
                                 video={video}
                                 assignmentCount={assignmentsByVideo[video.id]?.length || 0}
                                 connectedModCount={modsByVideo[video.id]?.length || 0}
+                                connectedModName={(() => {
+                                    const firstModId = modsByVideo[video.id]?.[0];
+                                    const mod = firstModId ? mods.find(m => m.id === firstModId) : undefined;
+                                    return mod ? (mod.displayName || mod.modKey) : undefined;
+                                })()}
                                 onClick={() => setSelectedVideo(video)}
                                 onDelete={handleDeleteVideo}
                                 onUpdateVideo={handleUpdateVideo}

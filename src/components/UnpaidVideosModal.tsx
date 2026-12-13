@@ -1,20 +1,15 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { X, User, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { format } from 'date-fns';
 import { tr } from 'date-fns/locale';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import modalStyles from '@/components/CalendarModal.module.css';
 import groupStyles from '@/components/PendingPaymentsModal.module.css';
 import styles from '@/components/UnpaidVideosModal.module.css';
-import { db } from '@/lib/firebase';
 import { useAuth } from '@/lib/auth-context';
-import {
-    buildUnpaidVideoGroups,
-    type UnpaidAssignmentInput,
-    type UnpaidRecordInput,
-} from '@/lib/unpaid-videos';
+import { useUnpaidVideoGroups } from '@/lib/use-unpaid-video-groups';
+import { collectBrokerNames } from '@/lib/pending-payments';
 
 interface UnpaidVideosModalProps {
     isOpen: boolean;
@@ -29,47 +24,15 @@ interface UnpaidVideosModalProps {
  */
 export default function UnpaidVideosModal({ isOpen, onClose, youtubers, onOpenYoutuber }: UnpaidVideosModalProps) {
     const { user } = useAuth();
-    const [assignments, setAssignments] = useState<UnpaidAssignmentInput[] | null>(null);
-    const [records, setRecords] = useState<UnpaidRecordInput[] | null>(null);
-    const [videos, setVideos] = useState<{ id: string; title?: unknown }[] | null>(null);
-    const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
-    const [loadError, setLoadError] = useState('');
+    // Gruplar varsayılan olarak kapalı gelir; yalnızca açılanlar tutulur.
+    const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+    const { groups, isLoading, loadError } = useUnpaidVideoGroups(isOpen, user?.uid, youtubers);
 
-    useEffect(() => {
-        if (!isOpen || !user) return;
-        const onError = (error: Error) => {
-            console.error('Error loading unpaid videos:', error);
-            setLoadError('Veriler yüklenemedi. Sayfayı yenileyip tekrar deneyin.');
-        };
-
-        const unsubAssignments = onSnapshot(
-            query(collection(db, 'assignments'), where('userId', '==', user.uid)),
-            snapshot => setAssignments(snapshot.docs.map(d => ({ id: d.id, ...d.data() }))),
-            onError,
-        );
-        const unsubRecords = onSnapshot(
-            query(collection(db, 'records'), where('userId', '==', user.uid)),
-            snapshot => setRecords(snapshot.docs.map(d => ({ id: d.id, ...d.data() }))),
-            onError,
-        );
-        const unsubVideos = onSnapshot(
-            query(collection(db, 'youtube_videos'), where('userId', '==', user.uid)),
-            snapshot => setVideos(snapshot.docs.map(d => ({ id: d.id, title: d.data().title }))),
-            onError,
-        );
-        return () => { unsubAssignments(); unsubRecords(); unsubVideos(); };
-    }, [isOpen, user]);
-
-    const groups = useMemo(
-        () => (assignments && records && videos ? buildUnpaidVideoGroups(assignments, records, videos, youtubers) : []),
-        [assignments, records, videos, youtubers],
-    );
-    const isLoading = !assignments || !records || !videos;
     const totalCount = groups.reduce((sum, group) => sum + group.items.length, 0);
 
     if (!isOpen) return null;
 
-    const toggleGroup = (key: string) => setCollapsedGroups(prev => ({ ...prev, [key]: !prev[key] }));
+    const toggleGroup = (key: string) => setExpandedGroups(prev => ({ ...prev, [key]: !prev[key] }));
 
     return (
         <div className={modalStyles.overlay} onClick={onClose} style={{ zIndex: 101 }}>
@@ -98,7 +61,8 @@ export default function UnpaidVideosModal({ isOpen, onClose, youtubers, onOpenYo
                     )}
 
                     {groups.map(group => {
-                        const isExpanded = !collapsedGroups[group.youtuberKey];
+                        const isExpanded = !!expandedGroups[group.youtuberKey];
+                        const groupBrokerNames = collectBrokerNames(group.items);
                         const canOpen = youtubers.some(y => y.id === group.youtuberId);
                         return (
                             <div key={group.youtuberKey} className={styles.groupCard}>
@@ -138,6 +102,11 @@ export default function UnpaidVideosModal({ isOpen, onClose, youtubers, onOpenYo
                                     <div className={groupStyles.groupSummary}>
                                         <span className={groupStyles.paymentCount}>{group.items.length} video</span>
                                         <span className={styles.unpaidBadge}>Ödenmedi</span>
+                                        {groupBrokerNames.length > 0 && (
+                                            <span className={groupStyles.brokerBadge} title="Bu YouTuber'ın videolarından en az birinin ödemesi aracıdan alınacak">
+                                                Aracı: {groupBrokerNames.join(', ')}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
 
@@ -158,6 +127,11 @@ export default function UnpaidVideosModal({ isOpen, onClose, youtubers, onOpenYo
                                                         <span>{format(new Date(item.createdAt), 'd MMM yyyy', { locale: tr })}</span>
                                                     )}
                                                     {item.note && <span className={styles.itemNote}>{item.note}</span>}
+                                                    {item.brokerName && (
+                                                        <span className={groupStyles.brokerBadge} title="Ödeme YouTuber'dan değil bu aracıdan alınacak">
+                                                            Aracı: {item.brokerName}
+                                                        </span>
+                                                    )}
                                                 </div>
                                             </div>
                                         ))}

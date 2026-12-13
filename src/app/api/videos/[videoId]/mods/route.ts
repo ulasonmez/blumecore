@@ -2,6 +2,7 @@ import { readJsonObject } from '@/lib/request-security';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { ModProject, VideoModProject } from '@/lib/mods/types';
+import { linkModToVideo, VideoModLinkError } from '@/lib/mods/video-mod-link';
 import { requireOwnerUser } from '@/lib/server-auth';
 
 export async function GET(
@@ -67,46 +68,27 @@ export async function POST(
             return NextResponse.json({ error: 'modProjectId parametresi zorunludur.' }, { status: 400 });
         }
 
-        // Verify video exists and belongs to user
-        const videoSnap = await adminDb.collection('youtube_videos').doc(videoId).get();
-        if (!videoSnap.exists || videoSnap.data()?.userId !== userId) {
-            return NextResponse.json({ error: 'Video bulunamadı veya yetkisiz erişim.' }, { status: 404 });
-        }
-
-        // Verify mod exists and belongs to user
-        const modSnap = await adminDb.collection('mod_projects').doc(modProjectId).get();
-        if (!modSnap.exists || modSnap.data()?.userId !== userId) {
-            return NextResponse.json({ error: 'Mod projesi bulunamadı veya yetkisiz erişim.' }, { status: 404 });
-        }
-
-        // Check if already linked
-        const dupSnap = await adminDb
-            .collection('video_mod_projects')
-            .where('videoId', '==', videoId)
-            .where('modProjectId', '==', modProjectId)
-            .where('userId', '==', userId)
-            .get();
-
-        if (!dupSnap.empty) {
-            return NextResponse.json({ error: 'Bu mod zaten bu videoya bağlı.' }, { status: 409 });
-        }
-
-        const newLink: Omit<VideoModProject, 'id'> = {
-            videoId,
-            modProjectId,
-            userId,
-            createdAt: Date.now()
-        };
-
-        const linkRef = await adminDb.collection('video_mod_projects').add(newLink);
-
-        return NextResponse.json({
-            data: {
-                id: linkRef.id,
-                ...newLink,
-                mod: { id: modProjectId, ...modSnap.data() }
+        // Her videoya yalnızca bir mod bağlanabilir; kontrol ve yazma tek transaction'dadır.
+        try {
+            const result = await linkModToVideo({ userId, videoId, modProjectId });
+            if (result.alreadyLinked) {
+                return NextResponse.json({ error: 'Bu mod zaten bu videoya bağlı.' }, { status: 409 });
             }
-        }, { status: 201 });
+            return NextResponse.json({
+                data: {
+                    ...result.link,
+                    mod: result.mod
+                }
+            }, { status: 201 });
+        } catch (linkErr) {
+            if (linkErr instanceof VideoModLinkError) {
+                return NextResponse.json(
+                    { error: linkErr.message, code: linkErr.code, existingMod: linkErr.existingMod },
+                    { status: linkErr.status }
+                );
+            }
+            throw linkErr;
+        }
     } catch (err: unknown) {
         console.error('Error in POST /api/videos/[videoId]/mods:', err instanceof Error ? err.message : 'Unknown error');
         return NextResponse.json({ error: 'Mod bağlanırken sunucu hatası oluştu.' }, { status: 500 });
