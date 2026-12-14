@@ -145,6 +145,12 @@ export function formatUsd(amount: number): string {
     return `$${amount.toFixed(2)}`;
 }
 
+/** Kısa dolar gösterimi: tam sayıda küsurat yazılmaz (`$40`), kuruş varsa korunur (`$42.50`). */
+export function formatUsdCompact(amount: number): string {
+    const rounded = Math.round(amount * 100) / 100;
+    return Number.isInteger(rounded) ? `$${rounded}` : `$${rounded.toFixed(2)}`;
+}
+
 /** Grup başlığında gösterilecek, tekilleştirilmiş ve Türkçe alfabetik aracı adları. */
 export function collectBrokerNames(items: { brokerName: string | null }[]): string[] {
     const names = new Set<string>();

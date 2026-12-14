@@ -25,6 +25,9 @@ import { useAuth } from '@/lib/auth-context';
 import { authenticatedFetch } from '@/lib/api-client';
 import { useIncomeVisibility } from '@/lib/income-visibility';
 import { resolveRecordPaidVideos } from '@/lib/payment-links';
+import { isFreeAssignment, readAssignmentPrice } from '@/lib/assignment-price';
+import { formatUsdCompact } from '@/lib/unpaid-videos';
+import { FreeAssignmentBadge } from '@/components/PaymentVideoLinks';
 
 export default function CalendarPage() {
     const { user } = useAuth();
@@ -332,6 +335,8 @@ export default function CalendarPage() {
                         const videoInfo = videos.find(v => v.id === assignment.videoId);
                         const catalogVideoUrl = normalizeCustomerVideoUrl(videoInfo?.url);
                         const youtuberName = youtubers.find(y => y.id === assignment.youtuberId)?.name || assignment.name || 'Bilinmiyor';
+                        const isFree = isFreeAssignment(assignment);
+                        const price = isFree ? null : readAssignmentPrice(assignment.price);
 
                         return (
                             <div key={assignment.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -341,6 +346,13 @@ export default function CalendarPage() {
                                         <span style={{ fontSize: '11px', color: 'var(--accent-blue)' }}>Video Ataması</span>
                                     </div>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        {isFree ? (
+                                            <FreeAssignmentBadge />
+                                        ) : price != null ? (
+                                            <span style={{ fontWeight: 700, color: 'var(--accent-green)' }}>{formatUsdCompact(price)}</span>
+                                        ) : (
+                                            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-yellow)' }}>Fiyat yok</span>
+                                        )}
                                         <button onClick={() => { setEditRecordData(assignment); setEditRecordType('assignment'); }} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}><Edit2 size={14} /></button>
                                         <button onClick={async () => {
                                             if (confirm('Bu atamayı silmek istediğinize emin misiniz?')) {

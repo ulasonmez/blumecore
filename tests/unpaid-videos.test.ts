@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildUnpaidVideoGroups, collectBrokerNames, formatUsd, summarizeUnpaidVideoGroups } from '../src/lib/unpaid-videos';
+import { buildUnpaidVideoGroups, collectBrokerNames, formatUsd, formatUsdCompact, summarizeUnpaidVideoGroups } from '../src/lib/unpaid-videos';
 
 const videos = [
     { id: 'v1', title: 'İnek Modu' },
@@ -137,6 +137,9 @@ test('tutarlar atama fiyatından toplanır, fiyatsız videolar ayrıca sayılır
 test('dolar biçimi ve aracı adları', () => {
     assert.equal(formatUsd(40), '$40.00');
     assert.equal(formatUsd(42.5), '$42.50');
+    assert.equal(formatUsdCompact(40), '$40');
+    assert.equal(formatUsdCompact(42.5), '$42.50');
+    assert.equal(formatUsdCompact(39.999), '$40');
     assert.deepEqual(
         collectBrokerNames([{ brokerName: 'Zeki' }, { brokerName: null }, { brokerName: 'Çağla' }, { brokerName: 'Zeki' }]),
         ['Çağla', 'Zeki']
