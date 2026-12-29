@@ -6,6 +6,7 @@ import {
     parsePriceInput,
     readAssignmentPrice,
     suggestedAmount,
+    sumAssignmentPrices,
 } from '../src/lib/assignment-price';
 
 test('nottaki tek dolar tutarı bulunur', () => {
@@ -49,4 +50,17 @@ test('ücretsiz işareti yalnızca true değerinde geçerlidir', () => {
     assert.equal(isFreeAssignment({ isFree: true }), true);
     assert.equal(isFreeAssignment({ isFree: 'true' }), false);
     assert.equal(isFreeAssignment({}), false);
+});
+
+test('atama fiyat toplamı ücretsizleri katmaz, fiyatsızları ayrıca sayar', () => {
+    assert.deepEqual(sumAssignmentPrices([
+        { price: 40 },
+        { price: 42.5 },
+        { price: 30, isFree: true },
+        { isFree: true },
+        {},
+        { price: 'abc' },
+    ]), { total: 82.5, withoutPrice: 2 });
+    assert.deepEqual(sumAssignmentPrices([{ price: 0.1 }, { price: 0.2 }]), { total: 0.3, withoutPrice: 0 });
+    assert.deepEqual(sumAssignmentPrices([]), { total: 0, withoutPrice: 0 });
 });

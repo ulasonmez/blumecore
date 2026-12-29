@@ -1,5 +1,10 @@
 # BlumeCore — Geliştirme kaydı
 
+## 2026-12-29 — Takvimde aylık atama tutarı
+
+- **Değişiklik:** Sahip, bir ayda ne kadarlık video atadığını aldığı ödemelerle birlikte görmek istedi. Takvimdeki “Bu Ay Satılan Video” kartının altına küçük, soluk “Atama tutarı: $X” satırı eklendi (`src/app/(protected)/calendar/page.tsx`). Toplamı yeni `sumAssignmentPrices` (`src/lib/assignment-price.ts`) hesaplar: ödenenler dahil, ücretsizler hariç; fiyatı girilmemişler “· N fiyatsız” olarak yazılır. Gelir gizliyken tutar `****` olur. Proje haritası güncellendi.
+- **Doğrulama:** `npx tsc --noEmit --incremental false` geçti. Testler: 258 geçti, 9 emülatör testi atlandı (`tests/assignment-price.test.ts` içine toplam testi eklendi). `npm run build` geçti. `src/lib/assignment-price.ts` ESLint temiz; `calendar/page.tsx` ESLint sonucu değişiklikten önceki ile aynı (11 hata, 1 uyarı). Tarayıcıda görsel olarak denenmedi.
+
 ## 2026-12-14 — Takvimdeki video atama kartlarında fiyat
 
 - **Değişiklik:** Sahip isteğiyle takvim sayfasının alt kısmındaki seçili gün video atama kartları yalnızca not değil fiyatı da gösteriyor (`src/app/(protected)/calendar/page.tsx`): sağ üstte düzenle/sil düğmelerinin solunda yeşil ve küsuratsız `$40` (`readAssignmentPrice` + yeni `formatUsdCompact`, `src/lib/unpaid-videos.ts`; tam sayıda ondalık yazmaz, kuruşlu fiyatı yuvarlamadan `$42.50` gösterir), fiyat yoksa sarı “Fiyat yok”, ücretsiz atamada `FreeAssignmentBadge`. Gelir kartlarındaki tutar yerleşimiyle aynı hizada. Proje haritası güncellendi.

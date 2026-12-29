@@ -25,7 +25,7 @@ import { useAuth } from '@/lib/auth-context';
 import { authenticatedFetch } from '@/lib/api-client';
 import { useIncomeVisibility } from '@/lib/income-visibility';
 import { resolveRecordPaidVideos } from '@/lib/payment-links';
-import { isFreeAssignment, readAssignmentPrice } from '@/lib/assignment-price';
+import { isFreeAssignment, readAssignmentPrice, sumAssignmentPrices } from '@/lib/assignment-price';
 import { formatUsdCompact } from '@/lib/unpaid-videos';
 import { FreeAssignmentBadge } from '@/components/PaymentVideoLinks';
 
@@ -156,15 +156,9 @@ export default function CalendarPage() {
     const validAssignments = assignments.filter(a => videos.some(v => v.id === a.videoId));
     const assignmentToVideo = new Map<string, string>(assignments.map(a => [a.id, a.videoId]));
     
-    let monthlyAssignedVideos = 0;
-    validAssignments.forEach(a => {
-        if (a.createdAt) {
-            const date = new Date(a.createdAt);
-            if (isSameMonth(date, currentDate)) {
-                monthlyAssignedVideos++;
-            }
-        }
-    });
+    const monthlyAssignments = validAssignments.filter(a => a.createdAt && isSameMonth(new Date(a.createdAt), currentDate));
+    const monthlyAssignedVideos = monthlyAssignments.length;
+    const monthlyAssignmentPrices = sumAssignmentPrices(monthlyAssignments);
 
     const allTimeAssignedVideos = validAssignments.length;
 
@@ -189,6 +183,15 @@ export default function CalendarPage() {
                     <div className="card" style={{ padding: '12px', textAlign: 'center' }}>
                         <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--accent-yellow)' }}>{monthlyAssignedVideos}</div>
                         <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Bu Ay Satılan Video</div>
+                        {monthlyAssignedVideos > 0 && (
+                            <div
+                                style={{ fontSize: '10px', color: 'var(--text-secondary)', opacity: 0.75, marginTop: '2px' }}
+                                title="Bu ay atanan videoların fiyat toplamı (ödenenler dahil, ücretsizler hariç)"
+                            >
+                                Atama tutarı: {showIncome ? formatUsdCompact(monthlyAssignmentPrices.total) : '****'}
+                                {monthlyAssignmentPrices.withoutPrice > 0 && ` · ${monthlyAssignmentPrices.withoutPrice} fiyatsız`}
+                            </div>
+                        )}
                     </div>
                     <div className="card" style={{ padding: '12px', textAlign: 'center' }}>
                         <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--accent-yellow)' }}>{allTimeAssignedVideos}</div>

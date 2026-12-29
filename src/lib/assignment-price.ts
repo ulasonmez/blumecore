@@ -19,6 +19,19 @@ export function isFreeAssignment(assignment: { isFree?: unknown }): boolean {
     return assignment.isFree === true;
 }
 
+/** Atamaların fiyat toplamı. Ücretsiz atamalar katılmaz; fiyatı girilmemiş olanlar ayrıca sayılır. */
+export function sumAssignmentPrices(assignments: { price?: unknown; isFree?: unknown }[]): { total: number; withoutPrice: number } {
+    let total = 0;
+    let withoutPrice = 0;
+    for (const assignment of assignments) {
+        if (isFreeAssignment(assignment)) continue;
+        const price = readAssignmentPrice(assignment.price);
+        if (price === null) withoutPrice++;
+        else total += price;
+    }
+    return { total: Math.round(total * 100) / 100, withoutPrice };
+}
+
 /** Formdaki fiyat metni: boş → `null`, geçersiz → `'invalid'`, aksi hâlde sayı. */
 export function parsePriceInput(raw: string): number | null | 'invalid' {
     const trimmed = raw.trim();
