@@ -1,7 +1,7 @@
 import { readJsonObject } from '@/lib/request-security';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
-import { ModProject } from '@/lib/mods/types';
+import { GitHubSyncJob, ModProject } from '@/lib/mods/types';
 import { requireOwnerUser } from '@/lib/server-auth';
 
 export async function GET(
@@ -48,8 +48,8 @@ export async function GET(
             .get();
         let latestJob = null;
         if (!jobSnap.empty) {
-            const jobs = jobSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-            jobs.sort((a: any, b: any) => b.createdAt - a.createdAt);
+            const jobs = jobSnap.docs.map((d) => ({ ...d.data(), id: d.id }) as GitHubSyncJob);
+            jobs.sort((a, b) => b.createdAt - a.createdAt);
             latestJob = jobs[0];
         }
 

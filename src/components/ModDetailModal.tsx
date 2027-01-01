@@ -70,7 +70,6 @@ export default function ModDetailModal({
     const [isAddYoutuberOpen, setIsAddYoutuberOpen] = useState(false);
     const [selectedYoutuberId, setSelectedYoutuberId] = useState('');
     const [youtuberSearchTerm, setYoutuberSearchTerm] = useState('');
-    const [grantReason, setGrantReason] = useState('');
     const [isGranting, setIsGranting] = useState(false);
 
     // Legacy Migration preview and confirm state
@@ -93,7 +92,6 @@ export default function ModDetailModal({
 
     // Delete mod state
     const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
-    const [isDeletingMod, setIsDeletingMod] = useState(false);
 
     // Sync preview modal state
     const [isSyncPreviewOpen, setIsSyncPreviewOpen] = useState(false);
@@ -989,7 +987,7 @@ export default function ModDetailModal({
                                                 } else {
                                                     alert(data.error || 'Önizleme alınamadı.');
                                                 }
-                                            } catch (e) {
+                                            } catch {
                                                 alert('Önizleme isteği sırasında ağ hatası oluştu.');
                                             } finally {
                                                 setIsLoadingMigrationPreview(false);
@@ -1503,7 +1501,7 @@ export default function ModDetailModal({
                                             } else {
                                                 alert(data.error || 'Taşıma işlemi başarısız oldu.');
                                             }
-                                        } catch (e) {
+                                        } catch {
                                             alert('Taşıma isteği sırasında ağ hatası oluştu.');
                                         } finally {
                                             setIsApplyingMigration(false);

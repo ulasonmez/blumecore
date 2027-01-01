@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { X, Plus, Trash2, Edit2, Check, ArrowUp, ArrowDown } from 'lucide-react';
 import modalStyles from '@/components/CalendarModal.module.css';
-import styles from '@/app/(protected)/home/Home.module.css';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
@@ -90,7 +89,7 @@ export default function StatusesModal({ isOpen, onClose, statuses, followUps }: 
         setEditColor(status.color);
     };
 
-    const handleSaveEdit = async (id: string, oldName: string) => {
+    const handleSaveEdit = async (id: string) => {
         if (!editName.trim()) return;
 
         // Check duplicates excluding itself
@@ -279,7 +278,7 @@ export default function StatusesModal({ isOpen, onClose, statuses, followUps }: 
                                     {editingId === status.id ? (
                                         <>
                                             <button
-                                                onClick={() => handleSaveEdit(status.id, status.name)}
+                                                onClick={() => handleSaveEdit(status.id)}
                                                 style={{ padding: '6px', color: 'var(--accent-primary)', cursor: 'pointer' }}
                                             >
                                                 <Check size={14} />

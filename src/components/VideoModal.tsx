@@ -47,7 +47,7 @@ export default function VideoModal({
         if (!isOpen || !user) return;
         const q = query(collection(db, "youtubers"), where("userId", "==", user.uid));
         const unsub = onSnapshot(q, (snapshot) => {
-            const data: any[] = [];
+            const data: { id: string, name: string }[] = [];
             snapshot.forEach(doc => data.push({ id: doc.id, name: doc.data().name }));
             setYoutubers(data);
         });

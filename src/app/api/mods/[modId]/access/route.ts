@@ -1,7 +1,7 @@
 import { readJsonObject } from '@/lib/request-security';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
-import { YoutuberModAccess, YoutuberAccessSummary } from '@/lib/mods/types';
+import { ModAccessSource, YoutuberModAccess, YoutuberAccessSummary } from '@/lib/mods/types';
 import {
     createOrCoalesceSyncJob,
     processSyncJob,
@@ -109,7 +109,7 @@ export async function POST(
 
             if (existingDoc) {
                 accessId = existingDoc.id;
-                const existingSources = (existingDoc.data()?.grantSources as any[]) || [];
+                const existingSources = (existingDoc.data()?.grantSources as ModAccessSource[]) || [];
                 const updatedSources = existingSources.filter(s => s.type !== 'MANUAL');
                 updatedSources.push({ type: 'MANUAL', addedAt: now });
 
@@ -150,7 +150,7 @@ export async function POST(
             }
 
             accessId = existingDoc.id;
-            const existingSources = (existingDoc.data()?.grantSources as any[]) || [];
+            const existingSources = (existingDoc.data()?.grantSources as ModAccessSource[]) || [];
             const remainingSources = existingSources.filter(s => s.type !== 'MANUAL');
 
             await adminDb.collection('youtuber_mod_access').doc(accessId).update({

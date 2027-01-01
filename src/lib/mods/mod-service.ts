@@ -9,8 +9,6 @@ import {
     DesiredModState,
     LegacyUuidInfo,
     ModArchiveStatus,
-    ModLifecycleStatus,
-    resolveModLifecycleStatus,
     ModAccessSource
 } from './types';
 import { normalizeUuid } from '../minecraft-players';

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { MessageSquare, Calendar, Bookmark, Settings, Users, UsersRound, Video } from 'lucide-react';
+import { MessageSquare, Calendar, Settings, Users, UsersRound, Video } from 'lucide-react';
 import styles from './BottomNav.module.css';
 
 export default function BottomNav() {

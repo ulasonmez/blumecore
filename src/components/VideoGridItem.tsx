@@ -1,5 +1,5 @@
 import { normalizeCustomerVideoUrl } from '@/lib/customer-video-url';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Trash2, Edit2, PlayCircle, Link as LinkIcon, AlertCircle } from 'lucide-react';
 import styles from './VideoGridItem.module.css';
 
@@ -36,13 +36,6 @@ export function VideoGridItem({
     const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState('');
     const catalogVideoUrl = normalizeCustomerVideoUrl(video.url);
-
-    useEffect(() => {
-        if (!isEditing) {
-            setEditTempTitle(video.title);
-            setEditTempUrl(video.url);
-        }
-    }, [video.title, video.url, isEditing]);
 
     const handleStartEdit = (e: React.MouseEvent) => {
         e.stopPropagation();

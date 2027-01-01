@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
 
         const result = await recalculateCascadeAccess({
             userId: effectiveUserId,
-            action: action as any,
+            action: action as Parameters<typeof recalculateCascadeAccess>[0]['action'],
             videoId: typeof videoId === 'string' ? videoId : undefined,
             modProjectId: typeof modProjectId === 'string' ? modProjectId : undefined,
             assignmentId: typeof assignmentId === 'string' ? assignmentId : undefined,

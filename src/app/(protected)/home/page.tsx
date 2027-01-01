@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { 
-    Clock, Search, MessageSquare, Calendar, DollarSign, Globe, 
-    User, Edit2, Trash2, Check, X, ChevronDown, ChevronUp, 
+    Clock, Search, MessageSquare, Globe, 
+    User, Trash2, X, ChevronDown, ChevronUp, 
     Plus, Link as LinkIcon, Send, Settings
 } from 'lucide-react';
 import styles from './Home.module.css';
@@ -14,10 +14,10 @@ import { buildFollowUpDiscordCategories } from '@/lib/discord-contacts';
 import { db } from '@/lib/firebase';
 import { 
     collection, query, where, addDoc, deleteDoc, doc, 
-    updateDoc, onSnapshot, writeBatch
+    updateDoc, onSnapshot
 } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
-import { DEFAULT_STATUSES_DATA, getStatusStyle } from '@/lib/statuses';
+import { getStatusStyle } from '@/lib/statuses';
 import { createSearchMatcher, normalizeSearchText } from '@/lib/search';
 import { format } from 'date-fns';
 import { tr } from 'date-fns/locale';
@@ -77,7 +77,7 @@ export default function HomePage() {
     const [isStatusesOpen, setIsStatusesOpen] = useState(false);
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
-    const [activeFilter, setActiveFilter] = useState('Tümü');
+    const [activeFilter] = useState('Tümü');
     const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
     const [inlineNotes, setInlineNotes] = useState<Record<string, string>>({});
     const [loading, setLoading] = useState(false);
@@ -85,11 +85,7 @@ export default function HomePage() {
     // Form fields for Add Follow Up
     const [youtuberNameInput, setYoutuberNameInput] = useState('');
     const [selectedYoutuberId, setSelectedYoutuberId] = useState('');
-    const [countryInput, setCountryInput] = useState('');
-    const [contactMethodInput, setContactMethodInput] = useState('');
-    const [trialModInput, setTrialModInput] = useState('');
     const [initialStatus, setInitialStatus] = useState('');
-    const [paymentAmountInput, setPaymentAmountInput] = useState('');
     const [initialNoteInput, setInitialNoteInput] = useState('');
     
     // Dropdown search for existing Youtubers
@@ -480,7 +476,7 @@ export default function HomePage() {
                         {searchQuery.trim() ? (
                             <>
                                 <p style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
-                                    <strong>"{searchQuery}"</strong> isminde bir takip kaydı bulunamadı.
+                                    <strong>&quot;{searchQuery}&quot;</strong> isminde bir takip kaydı bulunamadı.
                                 </p>
                                 <button
                                     onClick={() => {
@@ -497,11 +493,11 @@ export default function HomePage() {
                                     }}
                                     className={styles.addNewBtn}
                                 >
-                                    <Plus size={16} /> "{searchQuery}" İçin Takip Başlat
+                                    <Plus size={16} /> &quot;{searchQuery}&quot; İçin Takip Başlat
                                 </button>
                             </>
                         ) : (
-                            <span>Gösterilecek takip kaydı bulunamadı. Sağ üstteki <strong>"Yeni Ekle"</strong> butonuna tıklayarak ilk takibinizi başlatabilirsiniz.</span>
+                            <span>Gösterilecek takip kaydı bulunamadı. Sağ üstteki <strong>&quot;Yeni Ekle&quot;</strong> butonuna tıklayarak ilk takibinizi başlatabilirsiniz.</span>
                         )}
                     </div>
                 )}
@@ -600,7 +596,7 @@ export default function HomePage() {
                                                         className={styles.searchSelectItemCreate}
                                                     >
                                                         <Plus size={14} style={{ marginRight: '6px' }} />
-                                                        <strong>"{trimmedYoutuberQuery}"</strong> yeni YouTuber olarak ekle
+                                                        <strong>&quot;{trimmedYoutuberQuery}&quot;</strong> yeni YouTuber olarak ekle
                                                     </div>
                                                 )}
                                                 {filteredYoutubers.map(yt => (
@@ -627,7 +623,7 @@ export default function HomePage() {
                                 <label className={styles.formLabel}>Aşama (Status)</label>
                                 {statuses.length === 0 ? (
                                     <div style={{ color: 'var(--accent-red)', fontSize: '13px', padding: '6px 0', fontWeight: 500 }}>
-                                        Lütfen önce sağ üstten <strong>"Statüleri Yönet"</strong> butonuna tıklayarak en az bir aşama (statü) ekleyin.
+                                        Lütfen önce sağ üstten <strong>&quot;Statüleri Yönet&quot;</strong> butonuna tıklayarak en az bir aşama (statü) ekleyin.
                                     </div>
                                 ) : (
                                     <select

@@ -56,10 +56,7 @@ export default function TeamPage() {
 
     // Fetch records for selected team member
     useEffect(() => {
-        if (!selectedMember || !user) {
-            setMemberRecords([]);
-            return;
-        }
+        if (!selectedMember || !user) return;
 
         const qRecords = query(
             collection(db, "records"),
@@ -85,7 +82,10 @@ export default function TeamPage() {
             setMemberRecords(data);
         });
 
-        return () => unsub();
+        return () => {
+            unsub();
+            setMemberRecords([]);
+        };
     }, [selectedMember, user]);
 
     const handleAdd = async () => {

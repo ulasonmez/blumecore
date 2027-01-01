@@ -1,5 +1,12 @@
 # BlumeCore — Geliştirme kaydı
 
+## 2027-01-01 — Paket ve lint bakımı
+
+- **Değişiklik:** `npm audit fix` ile yüksek seviyeli `websocket-driver` açığı ve `semver` yamalandı (`package.json` aynı, yalnızca `package-lock.json`). Takvim, API rotaları ve `VideoModal` içindeki `any` türleri gerçek türlerle değişti, kullanılmayan import ve durumlar silindi.
+- **Yarış durumları:** `RecordModal` bağlı modları ve `VideoDetailModal` video modlarını yüklerken, hızlı geçişte eski isteğin yanıtı yeni seçimin üstüne yazabiliyordu. Artık eski yanıt yok sayılıyor. Kişi değişince `RecordModal` ve ekip sayfası önceki kişinin kayıtlarını hemen temizliyor.
+- **Doğrulama:** TypeScript, 258 test, 9 emülatör testi ve `npm run build` geçti. ESLint 40 hata ve 31 uyarıdan 5 hata ve 2 uyarıya indi. Tarayıcıda denenmedi.
+- **Kalan:** 5 `set-state-in-effect` hatası form doldurma ve yükleme akışlarında (`RecordModal`, `ModModal`, `ModDetailModal`, `MinecraftPlayersTab`); davranışı bozmamak için bırakıldı. 8 orta seviye `uuid` uyarısı firebase-admin 14'e geçiş ister. `StatusesModal` içinde durum adı değişince `followups.status` eski adda kalıyor; bu kayıtlar ana sayfadaki listede görünmüyor.
+
 ## 2026-12-29 — Takvimde aylık atama tutarı
 
 - **Değişiklik:** Sahip, bir ayda ne kadarlık video atadığını aldığı ödemelerle birlikte görmek istedi. Takvimdeki “Bu Ay Satılan Video” kartının altına küçük, soluk “Atama tutarı: $X” satırı eklendi (`src/app/(protected)/calendar/page.tsx`). Toplamı yeni `sumAssignmentPrices` (`src/lib/assignment-price.ts`) hesaplar: ödenenler dahil, ücretsizler hariç; fiyatı girilmemişler “· N fiyatsız” olarak yazılır. Gelir gizliyken tutar `****` olur. Proje haritası güncellendi.

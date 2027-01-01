@@ -83,7 +83,7 @@ export async function getGlobalMinecraftPlayersAdmin(): Promise<GlobalMinecraftP
 export async function backfillGlobalBlumeUuidToAllActiveMods(
     userId?: string
 ): Promise<{ modCount: number; queuedJobIds: string[]; syncState?: string }> {
-    let q = adminDb.collection('mod_projects');
+    const q = adminDb.collection('mod_projects');
     let snap: FirebaseFirestore.QuerySnapshot;
 
     if (userId) {

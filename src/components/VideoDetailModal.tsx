@@ -159,21 +159,29 @@ export default function VideoDetailModal({
     }, [isOpen, user]);
 
     // Fetch Linked Mods for this Video
-    const loadLinkedMods = async () => {
-        if (!isOpen || !user || !video.id) return;
+    const fetchLinkedMods = async (): Promise<(ModProject & { linkId: string })[] | null> => {
+        if (!isOpen || !user || !video.id) return null;
         try {
             const res = await authenticatedFetch(`/api/videos/${video.id}/mods`);
             const json = await res.json();
-            if (json.data) {
-                setLinkedMods(json.data);
-            }
+            return json.data ?? null;
         } catch (e) {
             console.error('Error loading video mods:', e);
+            return null;
         }
     };
 
+    const loadLinkedMods = async () => {
+        const mods = await fetchLinkedMods();
+        if (mods) setLinkedMods(mods);
+    };
+
     useEffect(() => {
-        loadLinkedMods();
+        let active = true;
+        fetchLinkedMods().then((mods) => {
+            if (active && mods) setLinkedMods(mods);
+        });
+        return () => { active = false; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, user, video.id]);
 

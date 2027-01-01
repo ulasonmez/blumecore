@@ -18,16 +18,47 @@ import {
 } from 'date-fns';
 import { tr } from 'date-fns/locale';
 import styles from './Calendar.module.css';
-import RecordModal from '@/components/RecordModal';
+import RecordModal, { type RecordEditData } from '@/components/RecordModal';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, deleteDoc, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
 import { authenticatedFetch } from '@/lib/api-client';
 import { useIncomeVisibility } from '@/lib/income-visibility';
-import { resolveRecordPaidVideos } from '@/lib/payment-links';
+import { resolveRecordPaidVideos, type PaymentRecordLike } from '@/lib/payment-links';
 import { isFreeAssignment, readAssignmentPrice, sumAssignmentPrices } from '@/lib/assignment-price';
 import { formatUsdCompact } from '@/lib/unpaid-videos';
 import { FreeAssignmentBadge } from '@/components/PaymentVideoLinks';
+
+interface NamedItem {
+    id: string;
+    name?: string;
+}
+
+interface CalendarRecord extends PaymentRecordLike {
+    date: Date;
+    type?: 'income' | 'expense';
+    amount?: number | string;
+    youtuberId?: string;
+    teamMemberId?: string;
+    description?: string;
+}
+
+interface CalendarAssignment {
+    id: string;
+    videoId: string;
+    youtuberId?: string;
+    name?: string;
+    note?: string;
+    price?: unknown;
+    isFree?: unknown;
+    createdAt?: number;
+}
+
+interface CalendarVideo {
+    id: string;
+    title?: string;
+    url?: string;
+}
 
 export default function CalendarPage() {
     const { user } = useAuth();
@@ -36,14 +67,14 @@ export default function CalendarPage() {
     const [viewedMonth, setViewedMonth] = useState<Date | null>(null);
     const [pickedDate, setPickedDate] = useState<Date | null>(null);
     const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
-    const [editRecordData, setEditRecordData] = useState<any | null>(null);
+    const [editRecordData, setEditRecordData] = useState<RecordEditData | null>(null);
     const [editRecordType, setEditRecordType] = useState<'record' | 'assignment' | null>(null);
 
-    const [records, setRecords] = useState<any[]>([]);
-    const [youtubers, setYoutubers] = useState<any[]>([]);
-    const [teamMembers, setTeamMembers] = useState<any[]>([]);
-    const [assignments, setAssignments] = useState<any[]>([]);
-    const [videos, setVideos] = useState<any[]>([]);
+    const [records, setRecords] = useState<CalendarRecord[]>([]);
+    const [youtubers, setYoutubers] = useState<NamedItem[]>([]);
+    const [teamMembers, setTeamMembers] = useState<NamedItem[]>([]);
+    const [assignments, setAssignments] = useState<CalendarAssignment[]>([]);
+    const [videos, setVideos] = useState<CalendarVideo[]>([]);
 
     useEffect(() => {
         const refreshToday = () => setToday(new Date());
@@ -60,7 +91,7 @@ export default function CalendarPage() {
         if (!user) return;
         const q = query(collection(db, "records"), where("userId", "==", user.uid));
         const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data: any[] = [];
+            const data: CalendarRecord[] = [];
             snapshot.forEach(doc => {
                 const rec = doc.data();
                 if (rec.date && typeof rec.date.toDate === 'function') {
@@ -76,7 +107,7 @@ export default function CalendarPage() {
         if (!user) return;
         const q = query(collection(db, "youtubers"), where("userId", "==", user.uid));
         const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data: any[] = [];
+            const data: NamedItem[] = [];
             snapshot.forEach(doc => data.push({ id: doc.id, name: doc.data().name }));
             setYoutubers(data);
         });
@@ -87,7 +118,7 @@ export default function CalendarPage() {
         if (!user) return;
         const q = query(collection(db, "team"), where("userId", "==", user.uid));
         const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data: any[] = [];
+            const data: NamedItem[] = [];
             snapshot.forEach(doc => data.push({ id: doc.id, name: doc.data().name }));
             setTeamMembers(data);
         });
@@ -98,11 +129,11 @@ export default function CalendarPage() {
         if (!user) return;
         const q = query(collection(db, "assignments"), where("userId", "==", user.uid));
         const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data: any[] = [];
+            const data: CalendarAssignment[] = [];
             snapshot.forEach(doc => {
                 const docData = doc.data();
                 if (docData.source !== 'mods' && docData.videoId) {
-                    data.push({ ...docData, id: doc.id });
+                    data.push({ ...docData, id: doc.id, videoId: docData.videoId });
                 }
             });
             setAssignments(data);
@@ -114,7 +145,7 @@ export default function CalendarPage() {
         if (!user) return;
         const q = query(collection(db, "youtube_videos"), where("userId", "==", user.uid));
         const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data: any[] = [];
+            const data: CalendarVideo[] = [];
             snapshot.forEach(doc => data.push({ id: doc.id, ...doc.data() }));
             setVideos(data);
         });
@@ -327,7 +358,7 @@ export default function CalendarPage() {
                                     <span style={{ fontWeight: 700, color: record.type === 'expense' ? 'var(--accent-red)' : 'var(--accent-green)' }}>
                                         {record.type === 'expense' ? '-' : '+'}${record.amount}
                                     </span>
-                                    <button onClick={() => { setEditRecordData(record); setEditRecordType('record'); }} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}><Edit2 size={14} /></button>
+                                    <button onClick={() => { setEditRecordData({ ...record }); setEditRecordType('record'); }} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}><Edit2 size={14} /></button>
                                     <button onClick={async () => { if (confirm('Bu kaydı silmek istediğinize emin misiniz?')) { await deleteDoc(doc(db, 'records', record.id)); } }} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}><Trash2 size={14} /></button>
                                 </div>
                             </div>
@@ -356,7 +387,7 @@ export default function CalendarPage() {
                                         ) : (
                                             <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-yellow)' }}>Fiyat yok</span>
                                         )}
-                                        <button onClick={() => { setEditRecordData(assignment); setEditRecordType('assignment'); }} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}><Edit2 size={14} /></button>
+                                        <button onClick={() => { setEditRecordData({ ...assignment }); setEditRecordType('assignment'); }} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}><Edit2 size={14} /></button>
                                         <button onClick={async () => {
                                             if (confirm('Bu atamayı silmek istediğinize emin misiniz?')) {
                                                 const aId = assignment.id;

@@ -98,11 +98,7 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
     const [youtuberRecords, setYoutuberRecords] = useState<PaymentRecordLike[]>([]);
 
     useEffect(() => {
-        if (!isOpen || !user || recordType !== 'income' || !selectedId) {
-            setYoutuberAssignments([]);
-            setYoutuberRecords([]);
-            return;
-        }
+        if (!isOpen || !user || recordType !== 'income' || !selectedId) return;
         const unsubAssignments = onSnapshot(
             query(collection(db, "assignments"), where("userId", "==", user.uid), where("youtuberId", "==", selectedId)),
             (snapshot) => {
@@ -123,14 +119,17 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
                 setYoutuberRecords(data);
             }
         );
-        return () => { unsubAssignments(); unsubRecords(); };
+        return () => {
+            unsubAssignments();
+            unsubRecords();
+            setYoutuberAssignments([]);
+            setYoutuberRecords([]);
+        };
     }, [isOpen, user, recordType, selectedId]);
 
     useEffect(() => {
-        if (!selectedVideoId || !user) {
-            setConnectedMods([]);
-            return;
-        }
+        if (!selectedVideoId || !user) return;
+        let active = true;
         const qLinks = query(
             collection(db, "video_mod_projects"),
             where("videoId", "==", selectedVideoId),
@@ -145,8 +144,14 @@ export default function RecordModal({ isOpen, onClose, initialDate = new Date(),
                     list.push({ id: mSnap.id, modKey: mData.modKey, displayName: mData.displayName });
                 }
             }
-            setConnectedMods(list);
-        }).catch(() => setConnectedMods([]));
+            if (active) setConnectedMods(list);
+        }).catch(() => {
+            if (active) setConnectedMods([]);
+        });
+        return () => {
+            active = false;
+            setConnectedMods([]);
+        };
     }, [selectedVideoId, user]);
 
     useEffect(() => {

@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Search, Plus, AlertCircle, Link as LinkIcon, ExternalLink, RefreshCw, CheckCircle2, Globe, Trash2, Loader2, Box } from 'lucide-react';
 import styles from './Videos.module.css';
 import { db } from '@/lib/firebase';
-import { collection, query, where, addDoc, deleteDoc, doc, updateDoc, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, addDoc, doc, updateDoc, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '@/lib/auth-context';
 import { VideoGridItem } from '@/components/VideoGridItem';
 import VideoDetailModal from '@/components/VideoDetailModal';
@@ -61,7 +61,9 @@ export default function VideosPage() {
     const [modSearchTerm, setModSearchTerm] = useState('');
 
     // Modal State
-    const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
+    const [pickedVideo, setSelectedVideo] = useState<Video | null>(null);
+    // The open video always shows the newest title and link from the live list.
+    const selectedVideo = pickedVideo && (videos.find(v => v.id === pickedVideo.id) ?? pickedVideo);
     const [isAddModModalOpen, setIsAddModModalOpen] = useState(false);
     const [selectedModForDetail, setSelectedModForDetail] = useState<ModProject | null>(null);
     const [syncingModId, setSyncingModId] = useState<string | null>(null);
@@ -362,17 +364,6 @@ export default function VideosPage() {
         }
     };
 
-
-    // Keep selectedVideo in sync when videos list updates
-    useEffect(() => {
-        if (selectedVideo) {
-            const current = videos.find(v => v.id === selectedVideo.id);
-            if (current && (current.title !== selectedVideo.title || current.url !== selectedVideo.url)) {
-                setSelectedVideo(current);
-            }
-        }
-    }, [videos, selectedVideo]);
-
     const handleUpdateVideo = async (videoId: string, newTitle: string, newUrl: string) => {
         const url = normalizeCustomerVideoUrl(newUrl);
         if (!url) throw new Error('Geçerli bir HTTPS YouTube video bağlantısı girin.');
@@ -436,7 +427,7 @@ export default function VideosPage() {
             } else {
                 showModToast(`Hata: ${json.error || 'Senkronizasyon başarısız'}`);
             }
-        } catch (err) {
+        } catch {
             showModToast('Ağ hatası oluştu.');
         } finally {
             setSyncingModId(null);

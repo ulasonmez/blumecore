@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
         // strictly executing ALL reads before ANY writes (Firestore transaction invariant).
         let transactionResult: {
             docId: string;
-            job: import('@/lib/mods/types').GitHubSyncJob;
+            job: import('@/lib/mods/types').GitHubSyncJob | null;
             conflictCode?: 'STALE_ARCHIVED_RECORD' | 'ALREADY_EXISTS';
             conflictDoc?: import('@/lib/mods/types').ModProject;
         };
@@ -196,7 +196,7 @@ export async function POST(request: NextRequest) {
                     const isArchived = existingData.isArchived === true || existingData.lifecycleStatus === 'ARCHIVED' || existingData.isActive === false;
                     return {
                         docId: existingInTx.id,
-                        job: null as any,
+                        job: null,
                         conflictCode: isArchived ? 'STALE_ARCHIVED_RECORD' : 'ALREADY_EXISTS',
                         conflictDoc: existingData
                     };
@@ -246,6 +246,7 @@ export async function POST(request: NextRequest) {
         }
 
         const { docId, job } = transactionResult;
+        if (!job) throw new Error('Initial sync job is missing.');
 
         // Best-effort immediate execution in background worker
         try {
